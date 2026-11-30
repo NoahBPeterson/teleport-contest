@@ -10,6 +10,11 @@
 import { MainThreadEngine } from '../boot/main-thread-engine.mjs';
 import { decodeFrame } from './screen.mjs';
 
+/** Where the judge's game keeps its options file unless config.configfile_path says otherwise. */
+const DEFAULT_CONFIGFILE_PATH = '/home/rodney/.nethackrc';
+
+const dirname = (p) => p.slice(0, Math.max(p.lastIndexOf('/'), 1));
+
 /** One line of the engine's PRNG log: "rn2(10)=4", or the recorder's long form
  *  "17 rn2(10) = 4 @ dog_move(dogmove.c:1191)". */
 const RNG_LOG_LINE = /^(?:\d+ )?(rn2|rnd|rn1|rnl|rne|rnz|d)\(([^)]*)\)\s*=\s*(-?\d+)/;
@@ -33,6 +38,9 @@ export class GameSession {
             datetime: config.datetime,
             tzOffset: config.tzOffset ?? 0,
             nethackrc: config.nethackrc || '',
+            // The rc file lives at configfile_path (shown in option errors and help).
+            home: dirname(config.configfile_path ?? DEFAULT_CONFIGFILE_PATH),
+            unixUser: config.unix_username,
             storage: context.storage || null,
             onGraph: (graph) => session._attach(graph),
         });

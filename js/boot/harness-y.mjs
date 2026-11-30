@@ -129,9 +129,12 @@ function bytesToB64(u) {
  *          moves: string, storage?: object, trace?: boolean,
  *          stdoutSink?: (s: string) => void,
  *          waitForKey?: () => number, tzOffset?: number,
- *          onGraph?: (bundle: object) => void}} opts
+ *          onGraph?: (bundle: object) => void, home?: string,
+ *          unixUser?: string}} opts
  *   tzOffset: Phase II clock zone, minutes to ADD to local time to get UTC
  *             (a fixed offset, no DST). Omitted: Phase I's America/New_York.
+ *   home:     $HOME, the directory of the rc file the game names on screen.
+ *   unixUser: USER/LOGNAME, which sysconf's WIZARDS/EXPLORERS/... lists see.
  *   onGraph:  called once with the generated bundle's exports before main()
  *             runs, so a driver (phase2-adapter.mjs) can read the RNG log and
  *             the C state of the very graph this game plays in.
@@ -163,7 +166,8 @@ export async function runBootGame(opts) {
   const waitForKey = typeof opts.waitForKey === 'function' ? opts.waitForKey : null;
   const segId = ++__segCounter;
 
-  const tmpHome = recorderHomeOf(opts.nethackrc);
+  // Phase II names the rc file's directory (config.configfile_path) instead.
+  const tmpHome = opts.home ?? recorderHomeOf(opts.nethackrc);
   const ENV = {
     // The recorder ran under TERM=xterm-256color (upstream
     // docs/recording-environment.md). Nothing downstream reads the string
@@ -175,6 +179,8 @@ export async function runBootGame(opts) {
     // one capability that *is* observable, Co=256, is set in TERMCAP_NUM.
     TERM: 'xterm-256color',
     HOME: tmpHome,
+    // Phase II config.unix_username: the account sysconf's lists check.
+    ...(typeof opts.unixUser === 'string' ? { USER: opts.unixUser, LOGNAME: opts.unixUser } : {}),
     NETHACKDIR: HACKDIR,
     NETHACK_FIXED_DATETIME: datetime,
     NETHACK_RNGLOG: 'memory',

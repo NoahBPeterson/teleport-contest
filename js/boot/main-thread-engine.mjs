@@ -599,6 +599,8 @@ export class MainThreadEngine {
             storage: this.job.storage || null,
             tzOffset: this.job.tzOffset,     // Phase II fixed zone (harness-y)
             onGraph: this.job.onGraph,       // Phase II adapter's view of the graph
+            home: this.job.home,             // Phase II $HOME (configfile_path's dir)
+            unixUser: this.job.unixUser,     // Phase II config.unix_username
             stdoutSink: frames.sink,
             residentKey,
         }).then(

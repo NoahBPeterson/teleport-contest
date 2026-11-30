@@ -31,7 +31,7 @@ for (const file of files) {
     let steps = 0, screenOk = 0, rngOk = 0, firstRng = null, shown = 0;
     const storage = memoryStorage();
     for (const [si, seg] of rec.segments.entries()) {
-        const config = { seed: seg.seed, datetime: seg.datetime, tzOffset: seg.tzOffset ?? 0, nethackrc: seg.nethackrc };
+        const config = { seed: seg.seed, datetime: seg.datetime, tzOffset: seg.tzOffset ?? 0, nethackrc: seg.nethackrc, configfile_path: seg.configfile_path, unix_username: seg.unix_username };
         let { session, observation } = await createSession(config, { storage });
         const keys = [...(seg.moves || '')];
         for (const [k, step] of seg.steps.entries()) {
