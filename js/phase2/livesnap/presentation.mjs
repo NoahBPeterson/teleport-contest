@@ -142,10 +142,17 @@ export async function restorePresentation({ cs, parts: { presentation: p } }) {
     writeOptions(cs, 'displayOptions', p.displayOptions);
     // An empty message window first: with a --More-- pending, docrt()'s cls() would wait for a key.
     cs.setI32(wintty.ttyDisplay, FLD.DisplayDesc_toplin, TOPLINE_EMPTY);
+    // The glyph-to-symbol map, whose object colours follow the restored appearance shuffle
+    display.reset_glyphmap(cs.NHC.gm_levelchange);
     // The status fields the restored flags enable (time, terrain, ...), and the terrain under the hero
     cs.run(cs.c.botl.status_initialize(1));
     cs.c.hack.classify_terrain();
+    // docrt() also recomputes vision, which updates the hero's memory of every square in sight; the
+    // record's memory is already in place (svl.lastseentyp, then svl.level.locations), so keep it as it was.
+    const memoryBytes = FLD.instance_globals_saved_l_level + COLNO * ROWNO * FLD.sizeof_rm;
+    const memory = cs.cptr.dup(svl, memoryBytes);
     cs.run(display.docrt());
+    cs.cptr.memcpy(svl, memory, memoryBytes);
 
     // timebot() with moves set to the time the status line showed
     if (p.statusTimeShown != null) {
