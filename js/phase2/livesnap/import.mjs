@@ -72,7 +72,16 @@ export function bootRc(record) {
     const p = record.game.parts.global.player;
     const opts = ['!legacy', '!tutorial', `name:${p.name}`, `role:${p.role}`, `race:${p.race}`,
         `gender:${p.gender}`, `align:${p.alignment}`];
-    return `${record.config.nethackrc}\nOPTIONS=${opts.join(',')}\n`;
+    // NetHack refuses a compound option given twice, so take these out of the
+    // record's own OPTIONS lines first (a line left empty keeps its number).
+    const ours = /^\s*!?(name|role|race|gender|align|legacy|tutorial)\b/i;
+    const rc = record.config.nethackrc.split('\n').map((line) => {
+        const m = /^(\s*OPTIONS\s*[=:]\s*)(.*)$/i.exec(line);
+        if (!m) return line;
+        const kept = m[2].split(',').filter((o) => !ours.test(o));
+        return kept.length ? m[1] + kept.join(',') : '';
+    }).join('\n');
+    return `${rc}\nOPTIONS=${opts.join(',')}\n`;
 }
 
 /**
