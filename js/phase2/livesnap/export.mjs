@@ -11,7 +11,8 @@
 // reading the game's C state through a CState (c-state.mjs):
 //   global-core.mjs  identity, time, RNG, player, flags, command context, history
 //   hero.mjs         the hero
-//   entities.mjs     monsters, objects, traps, timers, light sources... and their order
+//   entities.mjs     which entities each document holds, traps, timers, light sources..., and their order
+//   objects.mjs      one object's record; monsters.mjs one monster's record
 //   level.mjs        a level document's map, rooms, doors and level flags
 //   dungeon.mjs      dungeon layout, knowledge, progress, overlays, script state
 //   presentation.mjs the presentation document
@@ -20,6 +21,8 @@ import { CState } from './c-state.mjs';
 import * as core from './global-core.mjs';
 import * as hero from './hero.mjs';
 import * as entities from './entities.mjs';
+import * as objects from './objects.mjs';
+import * as monsters from './monsters.mjs';
 import * as levelModule from './level.mjs';
 import { levelDocument, currentLedger } from './level.mjs';
 import * as dungeon from './dungeon.mjs';
@@ -27,7 +30,7 @@ import * as presentationModule from './presentation.mjs';
 import { presentationDocument } from './presentation.mjs';
 
 /** Every section module; each lists the C modules it calls into as C_MODULES. */
-const SECTIONS = [core, hero, entities, levelModule, dungeon, presentationModule];
+const SECTIONS = [core, hero, entities, objects, monsters, levelModule, dungeon, presentationModule];
 
 /** The ruleset every record names (FIELDS.md 2.2): the reference writes these three fields only. */
 export const RULESET = { name: 'NetHack', variant: 'upstream', version: '5.0.0' };
