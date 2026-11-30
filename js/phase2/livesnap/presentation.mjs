@@ -21,26 +21,29 @@ const COLNO = 80, ROWNO = 21;
 /** Text attributes ATR_NONE .. ATR_INVERSE (wintype.h) by value. */
 const ATTRIBUTES = { 0: 'none', 1: 'bold', 2: 'dim', 3: 'italic', 4: 'underline', 5: 'blink', 7: 'inverse' };
 /**
- * The presentation options iflags keeps (flag.h): [record field, iflags field, byte size, C value -> name].
- * Without a value table, a 1-byte field is a boolean and a wider one a number.
+ * The presentation options iflags keeps (flag.h): [record field, iflags field, byte size, C value -> name,
+ * schema default]. Without a value table, a 1-byte field is a boolean and a wider one a number; without a
+ * default, the default is C value 0 (false).
  */
 const OPTIONS = {
     mapWindow: [
         ['highlightPets', 'wc_hilite_pet', 1], ['highlightObjectPiles', 'hilite_pile', 1],
         ['useLocationMenus', 'getloc_usemenu', 1], ['skipSimilarTerrain', 'getloc_moveskip', 1],
-        ['coordinateDisplay', 'getpos_coords', 4, { 110: 'none', 109: 'map', 99: 'compass', 102: 'full compass', 115: 'screen' }], // GPCOORDS_* 'n' 'm' 'c' 'f' 's'
+        ['coordinateDisplay', 'getpos_coords', 4, { 110: 'none', 109: 'map', 99: 'compass', 102: 'full compass', 115: 'screen' }, 'none'], // GPCOORDS_* 'n' 'm' 'c' 'f' 's'
         ['locationFilter', 'getloc_filter', 4, ['none', 'view', 'area']], // GFILTER_*
-        ['petHighlightAttribute', 'wc2_petattr', 4, ATTRIBUTES],
+        ['petHighlightAttribute', 'wc2_petattr', 4, ATTRIBUTES, 'inverse'],
     ],
     displayOptions: [
-        ['useColor', 'wc_color', 1], ['useInverse', 'wc_inverse', 1], ['customColors', 'customcolors', 1],
-        ['customSymbols', 'customsymbols', 1], ['hitPointBar', 'wc2_hitpointbar', 1],
-        ['statusLines', 'wc2_statuslines', 4, { 2: 'two', 3: 'three' }], ['statusHighlightTurns', 'hilite_delta', 8],
+        ['useColor', 'wc_color', 1, null, true], ['useInverse', 'wc_inverse', 1, null, true],
+        ['customColors', 'customcolors', 1, null, true], ['customSymbols', 'customsymbols', 1, null, true],
+        ['hitPointBar', 'wc2_hitpointbar', 1],
+        ['statusLines', 'wc2_statuslines', 4, { 2: 'two', 3: 'three' }, 'two'], ['statusHighlightTurns', 'hilite_delta', 8],
         ['persistentInventory', 'perm_invent', 1],
         ['persistentInventoryMode', 'perminv_mode', 1, { 0: 'none', 1: 'all except gold', 2: 'full including gold',
             5: 'all except gold with unused letters', 6: 'full including gold with unused letters', 8: 'items in use' }],
-        ['menuObjectSymbols', 'menuobjsyms', 4, ['none', 'headers', 'entries', 'headers and entries', 'entries without headers', 'headers or entries']],
-        ['menuOverlay', 'menu_overlay', 1], ['useMenuColor', 'use_menu_color', 1], ['topScoresWindow', 'toptenwin', 1],
+        ['menuObjectSymbols', 'menuobjsyms', 4, ['none', 'headers', 'entries', 'headers and entries', 'entries without headers', 'headers or entries'],
+            'entries without headers'],
+        ['menuOverlay', 'menu_overlay', 1, null, true], ['useMenuColor', 'use_menu_color', 1], ['topScoresWindow', 'toptenwin', 1],
     ],
 };
 
@@ -53,12 +56,11 @@ function readOptions(cs, group) {
     }));
 }
 
-/** One OPTIONS group written back to iflags; options the record leaves out keep the booted value. */
+/** One OPTIONS group written back to iflags; an option the record leaves out takes its schema default. */
 function writeOptions(cs, group, record = {}) {
-    for (const [name, field, size, values] of OPTIONS[group]) {
-        if (record[name] === undefined) continue;
-        const off = cs.FLD[`instance_flags_${field}`], { iflags } = cs.decl;
-        const v = values ? Number(Object.keys(values).find((k) => values[k] === record[name])) : Number(record[name]);
+    for (const [name, field, size, values, dflt] of OPTIONS[group]) {
+        const off = cs.FLD[`instance_flags_${field}`], { iflags } = cs.decl, value = record[name] ?? dflt;
+        const v = value === undefined ? 0 : values ? Number(Object.keys(values).find((k) => values[k] === value)) : Number(value);
         if (size === 1) cs.setI8(iflags, off, v);
         else if (size === 4) cs.setI32(iflags, off, v);
         else cs.setI64(iflags, off, v);

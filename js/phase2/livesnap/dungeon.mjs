@@ -9,6 +9,7 @@
 
 import { objectKey, materialKey } from './objects.mjs';
 import { monsterKey } from './monsters.mjs';
+import { heroRecord, restoreHero } from './hero.mjs';
 
 /** C modules these writers call into (cs.c.<name>). */
 export const C_MODULES = ['dungeon', 'artifact', 'lapi', 'nhlua', 'questpgr'];
@@ -51,6 +52,11 @@ const ARTIFACT_FLAGS = ['exists', 'found', 'gift', 'wish', 'named', 'viaDip', 'l
 const KILLER_FORMATS = ['killed by an', 'killed by', 'no prefix'];
 /** The properties delayed_killer() is called with (SICK, STONED, SLIMED, POLYMORPH), as enum property. */
 const killerProperties = (NHC) => ({ [NHC.SICK]: 'fatal sickness', [NHC.STONED]: 'petrification', [NHC.SLIMED]: 'sliming', [NHC.POLYMORPH]: 'polymorph' });
+/** The registered Lua hooks (FIELDS.md 11.5): ScriptCallbacks member, nhcb_name[] entry (decl.c), enum key,
+ *  and the nhlib.lua function the tutorial registers for it with nh.callback(). */
+const CALLBACKS = [['commandBefore', 'cmd_before', 'tutorial command filter', 'tutorial_cmd_before'],
+    ['levelEnter', 'level_enter', 'tutorial enter', 'tutorial_enter'],
+    ['levelLeave', 'level_leave', 'tutorial leave', 'tutorial_leave'], ['endTurn', 'end_turn', 'tutorial turn', 'tutorial_turn']];
 /** File offsets of the oracles file's entries (dat/oracles, written by makedefs): entry 0 is the scornful one. */
 const ORACLE_OFFSETS = [0xca, 0x268, 0x332, 0x3bf, 0x4fa, 0x5f8, 0x6af, 0x791, 0x85d, 0x99b, 0xa68, 0xb6c, 0xc7c,
     0xd9b, 0xe9c, 0xf96, 0x1076, 0x127e, 0x141f, 0x1623, 0x170a];
@@ -176,15 +182,40 @@ function themedRoomsAlignmentOrder(cs, dnum) {
     return order;
 }
 
+/** A disco[] array (svd.disco or the tutorial's saved copy): discovered types, grouped by class
+ *  (bases[]), 0 for an empty slot. */
+function discoveries(cs, disco) {
+    const out = [];
+    for (let i = 0; i < cs.NHC.NUM_OBJECTS; i++) {
+        const otyp = cs.i16(disco, 2 * i);
+        if (otyp) out.push(objectKey(cs, otyp));
+    }
+    return out;
+}
+
+/** An mvitals[] array's MV_KNOWS_EGG flags; unrecognized species are left out (their default is false). */
+function eggKnowledge(cs, mvitals) {
+    const out = {};
+    for (let pm = 0; pm < cs.NHC.NUMMONS; pm++) if (cs.u8(mvitals, 4 * pm + cs.FLD.mvitals_mvflags) & 0x08) out[monsterKey(cs, pm)] = true;
+    return out;
+}
+
+/** An mvitals[] array (svm.mvitals or the tutorial's saved copy) as MonsterVitality records. */
+function monsterVitality(cs, mvitals) {
+    const { FLD } = cs, out = {};
+    for (let pm = 0; pm < cs.NHC.NUMMONS; pm++) {
+        const mv = cs.elem(mvitals, pm, 4), flags = cs.u8(mv, FLD.mvitals_mvflags);
+        out[monsterKey(cs, pm)] = {
+            born: cs.u8(mv, 0), died: cs.u8(mv, FLD.mvitals_died),
+            genocided: !!(flags & 0x02), extinct: !!(flags & 0x01), // G_GENOD, G_EXTINCT
+            seenClose: !!cs.bit(mv, FLD.mvitals_seen_close, 0), photographed: !!cs.bit(mv, FLD.mvitals_photographed, 1),
+        };
+    }
+    return out;
+}
+
 export function knowledgeState({ cs }) {
     const { FLD, NHC, decl: { svd, svm } } = cs;
-    // svd.disco: discovered types, grouped by class (bases[]), 0 for an empty slot
-    const objectDiscoveries = [];
-    for (let i = 0; i < NHC.NUM_OBJECTS; i++) {
-        const otyp = cs.i16(svd, FLD.instance_globals_saved_d_disco + 2 * i);
-        if (otyp) objectDiscoveries.push(objectKey(cs, otyp));
-    }
-
     const objectTypeKnowledge = {};
     for (let otyp = 0; otyp < NHC.NUM_OBJECTS; otyp++) {
         if (!cs.objectName(otyp)) continue; // an appearance-only slot is not an object type
@@ -236,12 +267,11 @@ export function knowledgeState({ cs }) {
         };
     }
 
-    // mvitals[].mvflags & MV_KNOWS_EGG; unrecognized species are left out (their default is false)
-    const eggKnowledge = {};
-    for (let pm = 0; pm < NHC.NUMMONS; pm++) {
-        if (cs.u8(svm, FLD.instance_globals_saved_m_mvitals + 4 * pm + FLD.mvitals_mvflags) & 0x08) eggKnowledge[monsterKey(cs, pm)] = true;
-    }
-    return { objectDiscoveries, objectTypeKnowledge, levelOverview, eggKnowledge, extensions: {} };
+    const mvitals = cs.at(svm, FLD.instance_globals_saved_m_mvitals);
+    return {
+        objectDiscoveries: discoveries(cs, cs.at(svd, FLD.instance_globals_saved_d_disco)),
+        objectTypeKnowledge, levelOverview, eggKnowledge: eggKnowledge(cs, mvitals), extensions: {},
+    };
 }
 
 /**
@@ -286,16 +316,6 @@ export function progressState({ cs }) {
         if (found) artifactDiscoveryOrder.push(cs.cstr(cs.c.artifact.artiname(found)));
     }
 
-    const monsterVitality = {};
-    for (let pm = 0; pm < NHC.NUMMONS; pm++) {
-        const mv = cs.at(svm, FLD.instance_globals_saved_m_mvitals + 4 * pm), flags = cs.u8(mv, FLD.mvitals_mvflags);
-        monsterVitality[monsterKey(cs, pm)] = {
-            born: cs.u8(mv, 0), died: cs.u8(mv, FLD.mvitals_died),
-            genocided: !!(flags & 0x02), extinct: !!(flags & 0x01), // G_GENOD, G_EXTINCT
-            seenClose: !!cs.bit(mv, FLD.mvitals_seen_close, 0), photographed: !!cs.bit(mv, FLD.mvitals_photographed, 1),
-        };
-    }
-
     // svo.oracle_loc[0 .. oracle_cnt): file offsets, loaded on the first consultation (go.oracle_flg > 0)
     const remainingOracles = [];
     if (cs.i32(go, FLD.instance_globals_o_oracle_flg) > 0) {
@@ -310,7 +330,8 @@ export function progressState({ cs }) {
     const killerName = (k) => cs.cstr(k, FLD.kinfo_name);
     const killerFormat = (k) => KILLER_FORMATS[cs.i32(k, FLD.kinfo_format)];
     return {
-        quest, artifacts, artifactDiscoveryOrder, monsterVitality, remainingOracles,
+        quest, artifacts, artifactDiscoveryOrder, remainingOracles,
+        monsterVitality: monsterVitality(cs, cs.at(svm, FLD.instance_globals_saved_m_mvitals)),
         castleTune: cs.cstr(svt, 0), // svt.tune
         immediateKiller: killerName(svk) ? { format: killerFormat(svk), name: killerName(svk) } : null,
         delayedKillers: [...cs.chain(cs.ptr(svk, 0), 0)].map((k) => ({
@@ -367,8 +388,6 @@ function directionBehavior(cs, oc) {
 
 export function scriptState({ cs }) {
     const { FLD, decl: { nhcb_counts, flags, u, svq, svd } } = cs;
-    // nhcb_counts[NHCB_*]: how many Lua callbacks are registered for each hook (only the tutorial's exist)
-    const handler = (i, name) => (cs.i32(nhcb_counts, 4 * i) > 0 ? [name] : []);
     // nhcore_call_available[] (nhlua.c) is out of reach: the tutorial hooks are spent once the
     // hero has been in the tutorial dungeon and left it
     const topology = FLD.instance_globals_saved_d_dungeon_topology;
@@ -380,10 +399,8 @@ export function scriptState({ cs }) {
     return {
         kind: 'upstream-5.0.0',
         data: {
-            callbacks: {
-                commandBefore: handler(0, 'tutorial command filter'), levelEnter: handler(1, 'tutorial enter'),
-                levelLeave: handler(2, 'tutorial leave'), endTurn: handler(3, 'tutorial turn'),
-            },
+            // nhcb_counts[NHCB_*]: how many Lua callbacks are registered for each hook (only the tutorial's exist)
+            callbacks: Object.fromEntries(CALLBACKS.map(([name, , key], i) => [name, cs.i32(nhcb_counts, 4 * i) > 0 ? [key] : []])),
             tutorialTransitionAvailable: !leftTutorial,
             questTextLoaded,
         },
@@ -391,11 +408,56 @@ export function scriptState({ cs }) {
 }
 
 /**
- * The tutorial record, or null when the game has none. Not written yet: the
- * hunger-warning entry lives in a Lua upvalue, and the suspension needs a Hero
- * record of the saved gg.gmst_ubak, so a game inside the tutorial is not covered.
+ * Call fn(L) with nhlib.lua's file-scope `tutorial_events` table on top of gl.luacore's stack: it is
+ * an upvalue of the tutorial_turn() that state runs as the end-of-turn hook.
  */
-export function tutorialState(ctx) { return null; }
+function withTutorialEvents(cs, fn) {
+    const L = cs.ptr(cs.decl.gl, cs.FLD.instance_globals_l_luacore), lua = cs.c.lapi;
+    if (!L) return undefined;
+    let result;
+    cs.run(lua.lua_getglobal(L, cs.cptr.lit('tutorial_turn')));
+    for (let n = 1, name; (name = cs.run(lua.lua_getupvalue(L, -1, n))); n++) {
+        if (cs.cstr(name) === 'tutorial_events') result = fn(L);
+        cs.run(lua.lua_settop(L, -2));
+    }
+    cs.run(lua.lua_settop(L, -2));
+    return result;
+}
+
+/** The hunger warning, tutorial_events' only entry, has fired and been removed: the table is empty. */
+function hungerWarningCompleted(cs) {
+    const lua = cs.c.lapi;
+    return !!withTutorialEvents(cs, (L) => {
+        cs.run(lua.lua_pushnil(L));
+        const more = cs.run(lua.lua_next(L, -2)); // pushes the first key and value, if any
+        if (more) cs.run(lua.lua_settop(L, -3));
+        return !more;
+    });
+}
+
+/**
+ * The tutorial record (FIELDS.md 11.6), or null for the neutral state (the default). While the
+ * hero is in the tutorial, nh.gamestate() keeps the game it left in gg.gmst_* (nhlua.c).
+ */
+export function tutorialState(ctx) {
+    const { cs } = ctx, { FLD, decl: { gg } } = cs;
+    const completed = hungerWarningCompleted(cs), suspended = cs.u8(gg, FLD.instance_globals_g_gmst_stored);
+    if (!completed && !suspended) return null;
+    const mvitals = cs.ptr(gg, FLD.instance_globals_g_gmst_mvitals);
+    return {
+        hungerWarningCompleted: completed,
+        suspension: suspended ? {
+            moves: cs.int64(gg, FLD.instance_globals_g_gmst_moves),
+            hero: heroRecord(ctx, {
+                u: cs.ptr(gg, FLD.instance_globals_g_gmst_ubak), invent: cs.ptr(gg, FLD.instance_globals_g_gmst_invent),
+                spells: cs.at(gg, FLD.instance_globals_g_gmst_spl_book),
+            }),
+            objectDiscoveries: discoveries(cs, cs.ptr(gg, FLD.instance_globals_g_gmst_disco)),
+            monsterVitality: monsterVitality(cs, mvitals),
+            eggKnowledge: eggKnowledge(cs, mvitals),
+        } : null,
+    };
+}
 
 // ---- import (import.mjs) -------------------------------------------------------
 //
@@ -405,7 +467,8 @@ export function tutorialState(ctx) { return null; }
 // records may be canonical, with schema defaults left out.
 
 /** Restore dungeon layout, knowledge, progress, overlays, script and tutorial state. */
-export function restoreDungeon({ cs, parts: { global: g } }) {
+export function restoreDungeon(ctx) {
+    const { cs, parts: { global: g } } = ctx;
     const keys = { objects: new Map(), monsters: new Map() }; // ruleset key -> otyp / pm
     for (let otyp = 0; otyp < cs.NHC.NUM_OBJECTS; otyp++) keys.objects.set(objectKey(cs, otyp), otyp);
     for (let pm = 0; pm < cs.NHC.NUMMONS; pm++) keys.monsters.set(monsterKey(cs, pm), pm);
@@ -416,9 +479,50 @@ export function restoreDungeon({ cs, parts: { global: g } }) {
     // asking for the text back instead of showing it (its mon argument is unused). Loading spends
     // nhlib.lua's two shuffle draws, which the RNG restore (last) overwrites.
     if (g.scriptState?.data?.questTextLoaded) cs.run(cs.c.questpgr.stinky_nemesis(null));
-    // Not restorable: the Lua callbacks (they exist only in the tutorial), the tutorial hooks'
-    // nhcore_call_available (a file static), planeBubbleTraversal (a function static) and the
-    // tutorial record (see tutorialState).
+    restoreScript(cs, g.scriptState?.data?.callbacks ?? {});
+    restoreTutorial(ctx, keys, g.tutorial);
+    // Not restorable: the tutorial hooks' nhcore_call_available (a file static) and
+    // planeBubbleTraversal (a function static).
+}
+
+/** Register the saved hooks as nh.callback() does: nhcb_counts[] and nhcore.lua's nh_callback_set(). */
+function restoreScript(cs, callbacks) {
+    const L = cs.ptr(cs.decl.gl, cs.FLD.instance_globals_l_luacore), lua = cs.c.lapi;
+    CALLBACKS.forEach(([name, hook, , fn], i) => {
+        const registered = (callbacks[name] ?? []).length;
+        if (registered === (cs.i32(cs.decl.nhcb_counts, 4 * i) > 0 ? 1 : 0)) return;
+        cs.setI32(cs.decl.nhcb_counts, 4 * i, registered);
+        cs.run(lua.lua_getglobal(L, cs.cptr.lit(registered ? 'nh_callback_set' : 'nh_callback_rm')));
+        cs.run(lua.lua_pushstring(L, cs.cptr.lit(hook)));
+        cs.run(lua.lua_pushstring(L, cs.cptr.lit(fn)));
+        cs.run(lua.lua_callk(L, 2, 0, 0n, null));
+    });
+}
+
+/**
+ * The tutorial record: a fired hunger warning is removed from tutorial_events, and a suspended
+ * game is put in gg.gmst_* as nh.gamestate() stores it (its inventory is linked by entities.mjs).
+ */
+function restoreTutorial(ctx, keys, tutorial) {
+    const { cs } = ctx, { FLD, NHC, decl: { gg, u, svm } } = cs, lua = cs.c.lapi;
+    if (tutorial?.hungerWarningCompleted) {
+        withTutorialEvents(cs, (L) => {
+            cs.run(lua.lua_pushnil(L));
+            cs.run(lua.lua_rawseti(L, -2, 1n));
+        });
+    }
+    const s = tutorial?.suspension;
+    if (!s) return;
+    const ubak = cs.cptr.dup(u, FLD.sizeof_you), disco = cs.cptr.malloc(2 * NHC.NUM_OBJECTS);
+    const mvitals = cs.cptr.dup(cs.at(svm, FLD.instance_globals_saved_m_mvitals), 4 * NHC.NUMMONS);
+    putDiscoveries(cs, keys, disco, s.objectDiscoveries);
+    putVitality(cs, keys, mvitals, s.monsterVitality, s.eggKnowledge);
+    restoreHero(ctx, { hero: s.hero, u: ubak, spells: cs.at(gg, FLD.instance_globals_g_gmst_spl_book) });
+    cs.setPtr(gg, FLD.instance_globals_g_gmst_ubak, ubak);
+    cs.setPtr(gg, FLD.instance_globals_g_gmst_disco, disco);
+    cs.setPtr(gg, FLD.instance_globals_g_gmst_mvitals, mvitals);
+    cs.setI64(gg, FLD.instance_globals_g_gmst_moves, s.moves);
+    cs.setI8(gg, FLD.instance_globals_g_gmst_stored, 1);
 }
 
 /** Copy a JS string into the char array at p + off. */
@@ -565,16 +669,37 @@ function restoreThemedRooms(cs, dnum, order) {
     cs.run(lua.lua_settop(L, -2));
 }
 
-function restoreKnowledge(cs, keys, k, overlays) {
-    const { FLD, NHC, decl: { svd, svb, gf, c_obj_colors } } = cs;
-    // svd.disco: each discovery in its class's block, from bases[class] on (discover_object())
-    const used = {};
-    for (let i = 0; i < NHC.NUM_OBJECTS; i++) cs.setI16(svd, FLD.instance_globals_saved_d_disco + 2 * i, 0);
-    for (const key of k.objectDiscoveries ?? []) {
+/** Fill a disco[] array: each discovery in its class's block, from bases[class] on (discover_object()). */
+function putDiscoveries(cs, keys, disco, list = []) {
+    const { FLD } = cs, used = {};
+    for (let i = 0; i < cs.NHC.NUM_OBJECTS; i++) cs.setI16(disco, 2 * i, 0);
+    for (const key of list) {
         const otyp = keys.objects.get(key), cls = cs.i8(cs.objclass(otyp), FLD.objclass_oc_class);
-        const slot = cs.i32(svb, FLD.instance_globals_saved_b_bases + 4 * cls) + (used[cls] = (used[cls] ?? -1) + 1);
-        cs.setI16(svd, FLD.instance_globals_saved_d_disco + 2 * slot, otyp);
+        const slot = cs.i32(cs.decl.svb, FLD.instance_globals_saved_b_bases + 4 * cls) + (used[cls] = (used[cls] ?? -1) + 1);
+        cs.setI16(disco, 2 * slot, otyp);
     }
+}
+
+/**
+ * Fill an mvitals[] array from MonsterVitality records and egg knowledge. G_KNOWN (0x04) is not
+ * saved, so the booted value stays; nor is G_NOCORPSE (0x10), which the game copies from mons[].geno.
+ */
+function putVitality(cs, keys, mvitals, vitality, eggs = {}) {
+    const { FLD } = cs;
+    for (const [key, v] of Object.entries(vitality)) {
+        const mv = cs.elem(mvitals, keys.monsters.get(key), 4);
+        cs.setI8(mv, 0, v.born);
+        cs.setI8(mv, FLD.mvitals_died, v.died);
+        cs.setI8(mv, FLD.mvitals_mvflags, (cs.u8(mv, FLD.mvitals_mvflags) & 0x14)
+            | (v.extinct ? 0x01 : 0) | (v.genocided ? 0x02 : 0) | (eggs[key] ? 0x08 : 0)); // G_EXTINCT, G_GENOD, MV_KNOWS_EGG
+        putBits(cs, mv, FLD.mvitals_seen_close, 0, 1, v.seenClose ? 1 : 0);
+        putBits(cs, mv, FLD.mvitals_photographed, 1, 1, v.photographed ? 1 : 0);
+    }
+}
+
+function restoreKnowledge(cs, keys, k, overlays) {
+    const { FLD, NHC, decl: { svd, gf, c_obj_colors } } = cs;
+    putDiscoveries(cs, keys, cs.at(svd, FLD.instance_globals_saved_d_disco), k.objectDiscoveries);
 
     const colors = [...Array(16).keys()].map((c) => (c === 8 ? 'no color' : cs.cstr(cs.ptr(c_obj_colors, 8 * c))));
     const materials = [...Array(22).keys()].map((m) => materialKey(cs, m)); // materialnm[]
@@ -627,17 +752,7 @@ function restoreProgress(cs, keys, p, eggs = {}) {
         cs.setI16(artidisco, 2 * (a - 1), artifactNumber.get(p.artifactDiscoveryOrder?.[a - 1]) ?? 0);
     }
 
-    // mvitals[]: G_KNOWN (0x04) is not saved, so the booted value stays; nor is
-    // G_NOCORPSE (0x10), which the game copies from mons[].geno at start (keep it)
-    for (const [key, v] of Object.entries(p.monsterVitality)) {
-        const mv = cs.at(svm, FLD.instance_globals_saved_m_mvitals + 4 * keys.monsters.get(key));
-        cs.setI8(mv, 0, v.born);
-        cs.setI8(mv, FLD.mvitals_died, v.died);
-        cs.setI8(mv, FLD.mvitals_mvflags, (cs.u8(mv, FLD.mvitals_mvflags) & 0x14)
-            | (v.extinct ? 0x01 : 0) | (v.genocided ? 0x02 : 0) | (eggs[key] ? 0x08 : 0)); // G_EXTINCT, G_GENOD, MV_KNOWS_EGG
-        putBits(cs, mv, FLD.mvitals_seen_close, 0, 1, v.seenClose ? 1 : 0);
-        putBits(cs, mv, FLD.mvitals_photographed, 1, 1, v.photographed ? 1 : 0);
-    }
+    putVitality(cs, keys, cs.at(svm, FLD.instance_globals_saved_m_mvitals), p.monsterVitality, eggs);
 
     // a loaded oracle list (an empty one is left as the boot has it: not yet loaded)
     const oracles = p.remainingOracles ?? [];

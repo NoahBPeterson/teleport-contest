@@ -51,10 +51,11 @@ const CONDUCTS = ['animalFood', 'animalProduct', 'food', 'gnostic', 'weaponHits'
 const ROOM_LISTS = { currentRooms: 'urooms', previousRooms: 'urooms0', enteredRooms: 'uentered', currentShops: 'ushops',
     previousShops: 'ushops0', enteredShops: 'ushops_entered', leftShops: 'ushops_left' };
 
-// HeroEquipment slots and the worn-object pointer (decl.c) each comes from.
-const EQUIPMENT = { primaryWeapon: 'uwep', secondaryWeapon: 'uswapwep', quiver: 'uquiver', armor: 'uarm',
-    cloak: 'uarmc', helmet: 'uarmh', shield: 'uarms', gloves: 'uarmg', boots: 'uarmf', shirt: 'uarmu',
-    amulet: 'uamul', leftRing: 'uleft', rightRing: 'uright', facewear: 'ublindf', skin: 'uskin' };
+// HeroEquipment slots: the worn-object pointer (decl.c) and the owornmask bit (prop.h W_*) of each.
+const EQUIPMENT = { primaryWeapon: ['uwep', 0x100], secondaryWeapon: ['uswapwep', 0x400], quiver: ['uquiver', 0x200],
+    armor: ['uarm', 0x1], cloak: ['uarmc', 0x2], helmet: ['uarmh', 0x4], shield: ['uarms', 0x8], gloves: ['uarmg', 0x10],
+    boots: ['uarmf', 0x20], shirt: ['uarmu', 0x40], amulet: ['uamul', 0x10000], leftRing: ['uleft', 0x20000],
+    rightRing: ['uright', 0x40000], facewear: ['ublindf', 0x80000], skin: ['uskin', 0] };
 
 // u.utraptype values TT_NONE..TT_BURIEDBALL (you.h).
 const TRAP_KINDS = ['none', 'bear trap', 'pit', 'web', 'lava', 'embedded in floor', 'buried ball'];
@@ -200,11 +201,17 @@ function achievement(a) {
  *  NO_GLYPH (MAX_GLYPH) when unset; any other value is a remembered map glyph (level.mjs). */
 const underGlyph = (cs, g) => (!g || g === cs.NHC.MAX_GLYPH ? { kind: 'unexplored' } : levelModule.rememberedGlyph(cs, g));
 
-export function heroRecord(ctx) {
+/**
+ * The Hero record of the live hero, or with `saved` ({u, invent, spells}) of the hero the tutorial
+ * suspended (gg.gmst_ubak, gmst_invent, gmst_spl_book; FIELDS.md 11.6): its level is the one it
+ * was saved on, its equipment comes from the worn masks of its inventory (setnotworn() cleared the
+ * slot pointers), and the facts nh.gamestate() does not keep take their neutral values.
+ */
+export function heroRecord(ctx, saved = null) {
     const { cs } = ctx;
     const { decl, FLD } = cs;
-    const u = decl.u;
-    const ledger = levelModule.currentLedger(ctx);
+    const u = saved?.u ?? decl.u;
+    const ledger = saved ? cs.c.dungeon.ledger_no(cs.at(u, FLD.you_uz)) : levelModule.currentLedger(ctx);
     const i32 = (off) => cs.i32(u, off);
     const xy = (off) => [cs.i16(u, off), cs.i16(u, off + 2)];
     /** A d_level of u as a level id: ledger_no() (dungeon.c). */
@@ -220,15 +227,15 @@ export function heroRecord(ctx) {
 
     const utotype = cs.u8(u, FLD.you_utotype);
     const youmonst = cs.at(decl.gy, FLD.instance_globals_y_youmonst);
-    const apType = cs.u8(youmonst, FLD.monst_m_ap_type);
+    const apType = saved ? 0 : cs.u8(youmonst, FLD.monst_m_ap_type);
     const appearance = cs.i32(youmonst, FLD.monst_mappearance);
     const sickType = cs.u8(u, FLD.you_usick_type) & 3;
-    const ball = decl.uball.v;
+    const ball = saved ? null : decl.uball.v;
     const bcOrder = i32(FLD.you_bc_order);
 
     const spells = [];
     for (let i = 0; i < cs.NHC.MAXSPELL; i++) {
-        const sp = cs.elem(decl.svs, i, FLD.sizeof_spell); // svs.spl_book[i]: {sp_id, sp_lev, sp_know}
+        const sp = cs.elem(saved?.spells ?? decl.svs, i, FLD.sizeof_spell); // svs.spl_book[i]: {sp_id, sp_lev, sp_know}
         const id = cs.i16(sp, 0);
         if (id) spells.push({ spell: objectKey(cs, id), level: cs.i16(sp, FLD.spell_sp_lev), knowledge: cs.i32(sp, FLD.spell_sp_know) });
     }
@@ -238,7 +245,7 @@ export function heroRecord(ctx) {
     Object.assign(hero, {
         position: xy(0),
         previousPosition: xy(FLD.you_ux0),
-        travelTarget: cs.i32(decl.svc, FLD.context_info_travel) ? xy(FLD.you_tx) : null,
+        travelTarget: !saved && cs.i32(decl.svc, FLD.context_info_travel) ? xy(FLD.you_tx) : null,
         level: `level:${ledger}`,
         previousLevel: levelId(FLD.you_uz0),
         // u.utolev/u.utotype, set by schedule_goto() until deferred_goto() runs
@@ -256,7 +263,7 @@ export function heroRecord(ctx) {
         rooms: Object.fromEntries(Object.entries(ROOM_LISTS).map(([name, c]) =>
             // room numbers + ROOMOFFSET (3), up to the NUL
             [name, [...(cs.cstr(u, FLD[`you_${c}`]) ?? '').slice(0, 5)].map((ch) => `room:${ch.charCodeAt(0) - 3}`)])),
-        inventory: [...cs.chain(cs.ptr(decl.gi, FLD.instance_globals_i_invent), 0 /* obj.nobj */)].map((obj) => objectId(cs, obj)),
+        inventory: [...cs.chain(saved ? saved.invent : cs.ptr(decl.gi, FLD.instance_globals_i_invent), 0 /* obj.nobj */)].map((obj) => objectId(cs, obj)),
         spells,
         achievements,
         graveAriseSpecies: speciesOrNull(cs, i32(FLD.you_ugrave_arise)),
@@ -286,18 +293,20 @@ export function heroRecord(ctx) {
         baseCurrent: alignmentKey(cs.i8(u, FLD.you_ualignbase)), // ualignbase[A_CURRENT]
     });
     hero.trap.kind = hero.trap.remainingTurns ? TRAP_KINDS[i32(FLD.you_utraptype)] : 'none';
-    hero.swallowing.stuckTo = monsterRef(cs.ptr(u, FLD.you_ustuck));
-    hero.riding.steed = monsterRef(cs.ptr(u, FLD.you_usteed));
+    hero.swallowing.stuckTo = monsterRef(saved ? null : cs.ptr(u, FLD.you_ustuck));
+    hero.riding.steed = monsterRef(saved ? null : cs.ptr(u, FLD.you_usteed));
     Object.assign(hero.punishment, {
         ball: objectRef(ball),
-        chain: objectRef(decl.uchain.v),
+        chain: objectRef(saved ? null : decl.uchain.v),
         // u.bc_order (ball.c): BCPOS_CHAIN 1 = chain on top of ball, BCPOS_BALL 2 = ball on top
         displayOrder: ball && bcOrder ? (bcOrder === 1 ? ['ball', 'chain'] : ['chain', 'ball']) : [],
         ballUnderlyingGlyph: underGlyph(cs, i32(FLD.you_bglyph)),
         chainUnderlyingGlyph: underGlyph(cs, i32(FLD.you_cglyph)),
     });
-    hero.equipment = Object.fromEntries(Object.entries(EQUIPMENT).map(([slot, c]) => [slot, objectRef(decl[c].v)]));
-    hero.equipment.showBashingReminder = !!cs.u8(decl.gu, FLD.instance_globals_u_unweapon); // gu.unweapon
+    const worn = ([c, mask]) => (!saved ? decl[c].v
+        : (mask && [...cs.chain(saved.invent, 0)].find((obj) => cs.i64(obj, FLD.obj_owornmask) & BigInt(mask))) || null);
+    hero.equipment = Object.fromEntries(Object.entries(EQUIPMENT).map(([slot, c]) => [slot, objectRef(worn(c))]));
+    hero.equipment.showBashingReminder = !saved && !!cs.u8(decl.gu, FLD.instance_globals_u_unweapon); // gu.unweapon
     Object.assign(hero.skills, {
         advancementHistory: Array.from({ length: hero.skills.advances }, (_, i) => skillKey(cs, cs.i16(u, FLD.you_skill_record + 2 * i))),
         // u.weapon_skills[P_NONE..P_RIDING]: struct skills {skill, max_skill, advance}
@@ -313,11 +322,15 @@ export function heroRecord(ctx) {
 
 /** Restore the hero from ctx.parts.global.hero (objects already exist in ctx.refs). A canonical
  *  record leaves out every schema default (false, null, [], {}), so absent fields read as those. */
-export function restoreHero(ctx) {
+/**
+ * Restore the hero from ctx.parts.global.hero (objects already exist in ctx.refs), or with `saved`
+ * ({hero, u, spells}) only the struct you and spell book of the tutorial's suspended hero (heroRecord).
+ */
+export function restoreHero(ctx, saved = null) {
     const { cs, refs } = ctx;
     const { decl, FLD, NHC } = cs;
-    const u = decl.u;
-    const hero = ctx.parts.global.hero;
+    const u = saved?.u ?? decl.u;
+    const hero = saved?.hero ?? ctx.parts.global.hero;
     const set32 = (off, v) => cs.setI32(u, off, v);
     const setXY = (off, [x, y]) => { cs.setI16(u, off, x); cs.setI16(u, off + 2, y); };
     /** A level id into the d_level of u at off: ledger_to_dnum()/ledger_to_dlev() (dungeon.c); null is {0, 0}. */
@@ -350,15 +363,17 @@ export function restoreHero(ctx) {
     set32(FLD.you_umonster, species(poly.baseSpecies));
     set32(FLD.you_umonnum, umonnum);
     cs.setI16(u, FLD.you_mcham, species(poly.chameleonBaseSpecies));
-    const youmonst = cs.at(decl.gy, FLD.instance_globals_y_youmonst);
-    cs.setPtr(youmonst, FLD.monst_data, cs.permonst(umonnum));
-    cs.setI16(youmonst, FLD.monst_mnum, umonnum);
-    cs.setI32(youmonst, FLD.monst_m_id, 1);
-    cs.setI16(youmonst, FLD.monst_cham, species(poly.chameleonBaseSpecies));
-    const kind = APPEARANCE_KINDS.indexOf(poly.appearance.kind);
-    cs.setI8(youmonst, FLD.monst_m_ap_type, kind | (poly.appearance.descriptionKnown && 8));
     cs.setI64(u, FLD.you_uspare1, 0); // the disguise's save/restore copy, cleared as restgamestate() does
-    cs.setI32(youmonst, FLD.monst_mappearance, kind === 2 ? otyp(poly.appearance.value) : kind === 3 ? species(poly.appearance.value) : 0);
+    if (!saved) {
+        const youmonst = cs.at(decl.gy, FLD.instance_globals_y_youmonst);
+        cs.setPtr(youmonst, FLD.monst_data, cs.permonst(umonnum));
+        cs.setI16(youmonst, FLD.monst_mnum, umonnum);
+        cs.setI32(youmonst, FLD.monst_m_id, 1);
+        cs.setI16(youmonst, FLD.monst_cham, species(poly.chameleonBaseSpecies));
+        const kind = APPEARANCE_KINDS.indexOf(poly.appearance.kind);
+        cs.setI8(youmonst, FLD.monst_m_ap_type, kind | (poly.appearance.descriptionKnown && 8));
+        cs.setI32(youmonst, FLD.monst_mappearance, kind === 2 ? otyp(poly.appearance.value) : kind === 3 ? species(poly.appearance.value) : 0);
+    }
 
     PROPERTIES.forEach((name, i) => {
         const prop = cs.elem(cs.at(u, FLD.you_uprops), i + 1, FLD.sizeof_prop);
@@ -386,8 +401,10 @@ export function restoreHero(ctx) {
 
     // ball and chain; their under-glyphs are found by searching level.mjs's glyph decoding
     const pun = hero.punishment;
-    decl.uball.v = target(refs.objects, pun.ball);
-    decl.uchain.v = target(refs.objects, pun.chain);
+    if (!saved) {
+        decl.uball.v = target(refs.objects, pun.ball);
+        decl.uchain.v = target(refs.objects, pun.chain);
+    }
     const glyphValue = (rec) => {
         const want = JSON.stringify(rec);
         if (rec.kind === 'unexplored') return 0;
@@ -401,8 +418,10 @@ export function restoreHero(ctx) {
     set32(FLD.you_bc_order, order.length && (order[1] === 'chain' ? 1 : 2));
 
     // worn-object pointers; each object's owornmask comes from its own record (objects.mjs)
-    for (const [slot, c] of Object.entries(EQUIPMENT)) decl[c].v = target(refs.objects, hero.equipment[slot]);
-    cs.setI8(decl.gu, FLD.instance_globals_u_unweapon, +!!hero.equipment.showBashingReminder);
+    if (!saved) {
+        for (const [slot, [c]] of Object.entries(EQUIPMENT)) decl[c].v = target(refs.objects, hero.equipment[slot]);
+        cs.setI8(decl.gu, FLD.instance_globals_u_unweapon, +!!hero.equipment.showBashingReminder);
+    }
 
     // (the invent chain itself is linked in Hero.inventory order by entities.placeGlobalEntities)
 
@@ -420,7 +439,7 @@ export function restoreHero(ctx) {
     }
     // svs.spl_book[]: learned spells first, the rest NO_SPELL
     for (let i = 0; i <= NHC.MAXSPELL; i++) {
-        const sp = cs.elem(decl.svs, i, FLD.sizeof_spell);
+        const sp = cs.elem(saved?.spells ?? decl.svs, i, FLD.sizeof_spell);
         const s = hero.spells[i];
         cs.setI16(sp, 0, s ? otyp(s.spell) : 0);
         cs.setI16(sp, FLD.spell_sp_lev, s?.level ?? 0);
