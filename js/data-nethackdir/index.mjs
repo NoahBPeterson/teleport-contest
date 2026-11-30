@@ -12,6 +12,7 @@ import c1 from './chunk-01.mjs';
 import c2 from './chunk-02.mjs';
 import c3 from './chunk-03.mjs';
 import c4 from './chunk-04.mjs';
+import { PHASE2_LINE_EDITS } from './phase2-update.mjs';
 
 /** Raw base64 payloads, virtual name -> base64 string. */
 const B64 = Object.assign(Object.create(null), c0, c1, c2, c3, c4);
@@ -209,11 +210,26 @@ export function readVendored(name) {
     if (hit !== undefined) return hit;
     const s = B64[name];
     if (s === undefined) return null;
-    return (decoded[name] = b64ToBytes(s));
+    const edits = PHASE2_LINE_EDITS[name];
+    return (decoded[name] = edits ? applyLineEdits(b64ToBytes(s), edits) : b64ToBytes(s));
+}
+
+/** The Phase II (5.0.1) version of a Phase I file: replace lines per phase2-update.mjs. */
+function applyLineEdits(bytes, edits) {
+    let text = '';
+    for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+    const lines = text.split('\n');
+    // Apply from the last edit back so earlier line numbers stay valid.
+    for (const [at, deleted, inserted] of [...edits].reverse()) lines.splice(at, deleted, ...inserted);
+    text = lines.join('\n');
+    const u = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) u[i] = text.charCodeAt(i);
+    return u;
 }
 
 /** { size, mtime } for one vendored file, or null. */
 export function statVendored(name) {
     const m = FILE_META[name];
-    return m ? { size: m[0], mtime: m[1] } : null;
+    if (!m) return null;
+    return { size: PHASE2_LINE_EDITS[name] ? readVendored(name).length : m[0], mtime: m[1] };
 }

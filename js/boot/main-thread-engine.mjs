@@ -601,6 +601,7 @@ export class MainThreadEngine {
             onGraph: this.job.onGraph,       // Phase II adapter's view of the graph
             home: this.job.home,             // Phase II $HOME (configfile_path's dir)
             unixUser: this.job.unixUser,     // Phase II config.unix_username
+            trace: this.job.trace,           // harness [trace] lines on stderr (debugging)
             stdoutSink: frames.sink,
             residentKey,
         }).then(

@@ -39,6 +39,20 @@ function applySgr(params, pen) {
 }
 
 /**
+ * Our engine's frame as the C recorder would have written it.
+ *
+ * The recorder (scripts/record-session.mjs, compressAnsiLine) drops trailing
+ * spaces and writes every run of 5 or more spaces as a cursor jump (ESC[nC),
+ * so those cells come out plain even inside highlighted text such as an
+ * inverse menu heading. The reference screens carry that loss, so ours must too.
+ */
+export function asRecorded(text) {
+    return (text || '').split('\n')
+        .map((line) => line.replace(/ +$/, '').replace(/ {5,}/g, (run) => `\x1b[${run.length}C`))
+        .join('\n');
+}
+
+/**
  * Decode one frame.
  * @param {string} text  the frame in session wire format
  * @param {number} cx    cursor column

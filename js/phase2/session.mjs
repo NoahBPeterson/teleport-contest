@@ -8,7 +8,7 @@
 // pause into an observation: {phase, turn, screen, rng, animationFrames}.
 
 import { MainThreadEngine } from '../boot/main-thread-engine.mjs';
-import { decodeFrame } from './screen.mjs';
+import { asRecorded, decodeFrame } from './screen.mjs';
 
 /** Where the judge's game keeps its options file unless config.configfile_path says otherwise. */
 const DEFAULT_CONFIGFILE_PATH = '/home/rodney/.nethackrc';
@@ -67,7 +67,10 @@ export class GameSession {
 
     /** Deliver one key (a one-character string or a code) and observe the result. */
     async step(key) {
-        const code = typeof key === 'number' ? key : key.charCodeAt(0);
+        let code = typeof key === 'number' ? key : key.charCodeAt(0);
+        // The reference games ran on a tty whose line discipline turns Enter
+        // (CR) into LF before NetHack reads it (ICRNL); so does the recorder.
+        if (code === 13) code = 10;
         // A count is digits typed at the command prompt (after `n` when the
         // number pad is on). Until its command arrives the game is still in
         // parse(), but the observation must say 'prompt', not 'command'.
@@ -90,11 +93,11 @@ export class GameSession {
     _observe(frame) {
         const phase = this._phase();
         this.lastPhase = phase;
-        const animationFrames = (frame?.anim || []).map((f) => decodeFrame(f.screen, f.cx, f.cy));
+        const animationFrames = (frame?.anim || []).map((f) => decodeFrame(asRecorded(f.screen), f.cx, f.cy));
         return {
             phase,
             turn: this._moves(),
-            screen: decodeFrame(frame?.screen || '', frame?.cx ?? 0, frame?.cy ?? 0),
+            screen: decodeFrame(asRecorded(frame?.screen), frame?.cx ?? 0, frame?.cy ?? 0),
             rng: this._newRngCalls(),
             animationFrames,
         };

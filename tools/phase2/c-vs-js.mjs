@@ -54,9 +54,16 @@ for (const file of files) {
             }
             if ((badRows.length || curBad) && shown++ < show && !quiet) {
                 console.log(`--- ${file} seg ${si} step ${k} key ${JSON.stringify(keys[k - 1])}: rows ${badRows.join(',')}${curBad ? ` cursor got ${obs.screen.cursor.row},${obs.screen.cursor.col} want ${want.cursor.row},${want.cursor.col}` : ''}`);
-                for (const r of badRows.slice(0, 5)) console.log(`  got  ${String(r).padStart(2)}|${rowText(obs.screen.cells[r])}\n  want ${String(r).padStart(2)}|${rowText(want.cells[r])}`);
+                for (const r of badRows.slice(0, 5)) {
+                    console.log(`  got  ${String(r).padStart(2)}|${rowText(obs.screen.cells[r])}\n  want ${String(r).padStart(2)}|${rowText(want.cells[r])}`);
+                    const x = obs.screen.cells[r].findIndex((c, i) => JSON.stringify(c) !== JSON.stringify(want.cells[r][i]));
+                    console.log(`       col ${x}: got ${JSON.stringify(obs.screen.cells[r][x])} want ${JSON.stringify(want.cells[r][x])}`);
+                }
             }
         }
+        // Keys after the last recorded step (the C process exited on them,
+        // e.g. the `y` that confirms a save) still have to reach our game.
+        for (let k = seg.steps.length; k <= keys.length; k++) await session.step(keys[k - 1]);
         await session.close();
     }
     const ok = screenOk === steps && rngOk === steps;

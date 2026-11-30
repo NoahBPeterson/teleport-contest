@@ -14,3 +14,4 @@ tools/c2js/fixtures/lang_*.c
 
 # Phase I (5.0.0) recorder build, kept for re-recording Phase I sessions
 nethack-c/recorder-phase1-5.0.0/
+work/
