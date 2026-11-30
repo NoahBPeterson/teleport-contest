@@ -27,14 +27,16 @@ function memoryStorage() {
 
 let anyBad = false;
 for (const file of files) {
+  try {
     const rec = JSON.parse(await readFile(file, 'utf8'));
     let steps = 0, screenOk = 0, rngOk = 0, firstRng = null, shown = 0;
     const storage = memoryStorage();
     for (const [si, seg] of rec.segments.entries()) {
         const config = { seed: seg.seed, datetime: seg.datetime, tzOffset: seg.tzOffset ?? 0, nethackrc: seg.nethackrc, configfile_path: seg.configfile_path, unix_username: seg.unix_username };
         let { session, observation } = await createSession(config, { storage });
-        const keys = [...(seg.moves || '')];
+        const keys = (seg.moves || '').split(''); // one key per UTF-16 unit, as the recorder sends them
         for (const [k, step] of seg.steps.entries()) {
+            if (k > keys.length) break; // a recording with more steps than keys
             const obs = k === 0 ? observation : await session.step(keys[k - 1]);
             const cur = step.cursor || [0, 0, 1];
             const want = decodeFrame(step.screen, cur[0], cur[1]);
@@ -69,5 +71,9 @@ for (const file of files) {
     const ok = screenOk === steps && rngOk === steps;
     if (!ok) anyBad = true;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${file}: screens ${screenOk}/${steps}, rng ${rngOk}/${steps}${firstRng ? `; first rng diff ${firstRng}` : ''}`);
+  } catch (e) {
+    anyBad = true;
+    console.log(`FAIL ${file}: ${e.stack || e}`);
+  }
 }
 process.exit(anyBad ? 1 : 0);

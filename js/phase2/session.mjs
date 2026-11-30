@@ -10,6 +10,7 @@
 import { MainThreadEngine } from '../boot/main-thread-engine.mjs';
 import { asRecorded, decodeFrame } from './screen.mjs';
 import { takeModsOption } from './mods-option.mjs';
+import { UndoHistory, UNDO_MARK } from './undo.mjs';
 
 /** Where the judge's game keeps its options file unless config.configfile_path says otherwise. */
 const DEFAULT_CONFIGFILE_PATH = '/home/rodney/.nethackrc';
@@ -33,34 +34,55 @@ export class GameSession {
      * @param {{storage?: object}} [context]
      */
     static async launch(config, context = {}) {
-        const session = new GameSession(config);
-        // `mods` is for the extension host, not NetHack (mods-option.mjs).
-        const { rc, mods } = takeModsOption(config.nethackrc);
-        session.mods = mods;
-        const engine = new MainThreadEngine({
-            seed: config.seed,
-            datetime: config.datetime,
-            tzOffset: config.tzOffset ?? 0,
-            nethackrc: rc,
-            // The rc file lives at configfile_path (shown in option errors and help).
-            home: dirname(config.configfile_path ?? DEFAULT_CONFIGFILE_PATH),
-            unixUser: config.unix_username,
-            storage: context.storage || null,
-            onGraph: (graph) => session._attach(graph),
-        });
-        session.engine = engine;
-        const frame = await engine.start();
-        return { session, observation: session._observe(frame) };
+        const session = new GameSession(config, context.storage || null);
+        const obs = await session._startEngine();
+        return { session, observation: session.history.begin(obs) };
     }
 
-    constructor(config) {
+    constructor(config, storage) {
         this.config = config;
+        // `mods` is for the extension host, not NetHack (mods-option.mjs).
+        const { rc, mods } = takeModsOption(config.nethackrc);
+        this.rc = rc;
+        this.mods = mods;           // module ids the rc's `mods` option enables, or null
+        this.storage = storage;
+        this.storageGate = null;    // lets the current engine write to storage
         this.engine = null;
-        this.mods = null;           // module ids the rc's `mods` option enables, or null
         this.graph = null;          // view of the module graph this game runs in
         this.rngSeen = 0;           // how much of the PRNG log earlier observations returned
         this.countTyped = false;    // digits of a command count typed at the prompt
         this.lastPhase = null;
+        this.history = new UndoHistory(this, config.historyLimit ?? 100);
+    }
+
+    /** Boot a fresh engine for this game's config; resolves with its first observation. */
+    async _startEngine() {
+        // The engine writes its files (saves, bones, level files) to storage when
+        // its game ends. An engine thrown away by undo must not, so each engine
+        // writes through a gate that is shut when it is discarded.
+        const gate = { open: true };
+        this.storageGate = gate;
+        const real = this.storage;
+        const storage = real && {
+            getItem: (k) => real.getItem(k),
+            setItem: (k, v) => { if (gate.open) real.setItem(k, v); },
+            removeItem: (k) => { if (gate.open) real.removeItem(k); },
+            key: (i) => real.key(i),
+            get length() { return real.length; },
+        };
+        this.engine = new MainThreadEngine({
+            seed: this.config.seed,
+            datetime: this.config.datetime,
+            tzOffset: this.config.tzOffset ?? 0,
+            nethackrc: this.rc,
+            // The rc file lives at configfile_path (shown in option errors and help).
+            home: dirname(this.config.configfile_path ?? DEFAULT_CONFIGFILE_PATH),
+            unixUser: this.config.unix_username,
+            storage,
+            onGraph: (graph) => this._attach(graph),
+        });
+        this.countTyped = false;
+        return this._observe(await this.engine.start());
     }
 
     /** Called by the harness with a view of the game's module graph (js/boot/harness.mjs
@@ -70,27 +92,85 @@ export class GameSession {
         this.rngSeen = graph.getRngLog().length;
     }
 
-    /** Deliver one key (a one-character string or a code) and observe the result. */
+    /** Deliver one key and observe the result. A key is a string of one or more
+     *  UTF-16 units, each sent as one byte, as the recorder sends them. */
     async step(key) {
-        let code = typeof key === 'number' ? key : key.charCodeAt(0);
-        // The reference games ran on a tty whose line discipline turns Enter
-        // (CR) into LF before NetHack reads it (ICRNL); so does the recorder.
-        if (code === 13) code = 10;
-        // A count is digits typed at the command prompt (after `n` when the
-        // number pad is on). Until its command arrives the game is still in
-        // parse(), but the observation must say 'prompt', not 'command'.
-        const atPrompt = this.lastPhase === 'command' || this.countTyped;
-        const isDigit = code >= 0x30 && code <= 0x39;
-        const numberPad = this._numberPad();
-        this.countTyped = atPrompt && (numberPad ? (code === 0x6e || (this.countTyped && isDigit)) : isDigit);
-        const frame = await this.engine.step(code);
-        return this._observe(frame);
+        const codes = typeof key === 'number' ? [key] : [...key].flatMap((ch) => ch.split('')).map((u) => u.charCodeAt(0));
+        let obs = null;
+        const rng = [], animationFrames = [];
+        for (let code of codes) {
+            // The reference games ran on a tty whose line discipline turns Enter
+            // (CR) into LF before NetHack reads it (ICRNL); so does the recorder.
+            if (code === 13) code = 10;
+            obs = await this.history.key(code & 0xff);
+            rng.push(...obs.rng);
+            animationFrames.push(...obs.animationFrames);
+        }
+        return { ...obs, rng, animationFrames };
     }
 
     async close() {
         if (this.engine) await this.engine.stop();
         this.engine = null;
         this.graph = null;
+    }
+
+    // ---- the game, as undo.mjs drives it -----------------------------------
+
+    /** Send one key code to the game. */
+    async send(code) {
+        // A count is digits typed at the command prompt (after `n` when the
+        // number pad is on). Until its command arrives the game is still in
+        // parse(), but the observation must say 'prompt', not 'command'.
+        const atPrompt = this.lastPhase === 'command' || this.countTyped;
+        const isDigit = code >= 0x30 && code <= 0x39;
+        this.countTyped = atPrompt && (this.numberPad() ? (code === 0x6e || (this.countTyped && isDigit)) : isDigit);
+        return this._observe(await this.engine.step(code));
+    }
+
+    /**
+     * Put the game back at a command boundary by rebuilding it: a fresh engine
+     * replays every op from launch (keys, and undo conduct marks). Slow but
+     * exact, since the game is deterministic in its config and keys.
+     */
+    async restoreBoundary(opsFromLaunch) {
+        this.storageGate.open = false;
+        await this.engine.stop();
+        await this._startEngine();
+        for (const op of opsFromLaunch) {
+            if (op === UNDO_MARK) this.raiseUndoConduct();
+            else await this.engine.step(op);
+        }
+        // The replay's PRNG calls and screens were seen when first played.
+        this.rngSeen = this.graph.getRngLog().length;
+        this.lastPhase = 'command';
+        this.countTyped = false;
+    }
+
+    /** Whether the `undo` option is on (iflags.undo). */
+    undoEnabled() {
+        const { cptr, FLD, decl: { iflags } } = this.graph;
+        return cptr.ld1uo(iflags, FLD.instance_flags_undo) !== 0;
+    }
+
+    /** ^Z, or ^Y when number_pad:-1 swaps y and z (gc.Cmd.swap_yz). */
+    undoKey() {
+        const { cptr, FLD, decl: { gc } } = this.graph;
+        return cptr.ld1uo(gc, FLD.instance_globals_c_Cmd + FLD.cmd_swap_yz) ? 0x19 : 0x1a;
+    }
+
+    numberPad() {
+        if (!this.graph) return false;
+        const { cptr, FLD, decl: { iflags } } = this.graph;
+        return cptr.ld1uo(iflags, FLD.instance_flags_num_pad) !== 0;
+    }
+
+    /** u.uconduct.reserved1 += 1: the hero resumed play after undoing. */
+    raiseUndoConduct() {
+        const { cptr, FLD, decl: { u } } = this.graph;
+        // reserved1 is the long after `pets` in struct u_conduct (include/you.h).
+        const at = FLD.you_uconduct + FLD.u_conduct_pets + 8;
+        cptr.stI64o(u, at, cptr.ldI64o(u, at) + 1n);
     }
 
     // ---- reading the game's state ----------------------------------------
@@ -115,12 +195,6 @@ export class GameSession {
         const readingCommand = cptr.ldI32o(program_state, FLD.sinfo_input_state) === NHC.commandInp
             && cptr.ld1uo(iflags, FLD.instance_flags_in_parse) !== 0;
         return readingCommand && !this.countTyped ? 'command' : 'prompt';
-    }
-
-    _numberPad() {
-        if (!this.graph) return false;
-        const { cptr, FLD, decl: { iflags } } = this.graph;
-        return cptr.ld1uo(iflags, FLD.instance_flags_num_pad) !== 0;
     }
 
     _moves() {
