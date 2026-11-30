@@ -3,6 +3,8 @@
 //   node tools/phase2/reload-check.mjs <recorded.session.json> [--at K ...] [--follow N] [--diff /json/prefix]
 //
 // --diff lists every re-export difference under the prefix (e.g. /game/parts/global/hero).
+// --elide imports the record with every schema default left out, as the judge's
+// reference records come (canonical JSON).
 //
 // For each --at K (default: 3 points spread over the game): play segment 0 to
 // the first command boundary at or after key K, export, close, import the
@@ -16,6 +18,33 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { createSession, importLivesnap } from '../../phase2-adapter.mjs';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+// Default elision needs the kit's schema walker; load a library copy of run-example.mjs.
+const elide = process.argv.includes('--elide') ? await (async () => {
+    const KIT = path.resolve('phase2');
+    let src = await readFile(path.join(KIT, 'run-example.mjs'), 'utf8');
+    src = src.replace("const HERE = new URL('./', import.meta.url);", `const HERE = new URL(${JSON.stringify(pathToFileURL(KIT + '/').href)});`)
+        .replace(/await main\(\)\.catch[\s\S]*$/, '') + '\nexport { pickSchemaBranch };\n';
+    const lib = path.resolve(`work/run-example-lib-${process.pid}.mjs`);
+    await writeFile(lib, src);
+    const kit = await import(pathToFileURL(lib).href);
+    await (await import('node:fs/promises')).unlink(lib);
+    const schema = JSON.parse(await readFile(path.join(KIT, 'state/livesnap.schema.json'), 'utf8'));
+    const strip = (v, node) => {
+        const sch = kit.pickSchemaBranch(v, node, schema);
+        if (Array.isArray(v)) { if (sch?.items) v.forEach((x) => strip(x, sch.items)); return; }
+        if (!v || typeof v !== 'object') return;
+        const props = sch?.properties ?? {};
+        for (const [k, x] of Object.entries(v)) {
+            const c = props[k] ?? (typeof sch?.additionalProperties === 'object' ? sch.additionalProperties : null);
+            if (props[k]?.['x-livesnap-default'] === true && isDeepStrictEqual(x, props[k].default)) delete v[k];
+            else if (c) strip(x, c);
+        }
+    };
+    return (record) => { const r = structuredClone(record); strip(r.game, schema.$defs.bundle); return r; };
+})() : (r) => structuredClone(r);
 
 const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--') && !/^\d+$/.test(a));
@@ -65,7 +94,7 @@ for (const at of points) {
     const exported = await session.exportLivesnap();
     await session.close();
     let imported;
-    try { imported = await importLivesnap(structuredClone(exported), { ...exported.config }, { storage: memoryStorage() }); }
+    try { imported = await importLivesnap(elide(exported), { ...exported.config }, { storage: memoryStorage() }); }
     catch (e) { failures++; console.log(`  FAIL ${label}: import threw ${e.stack?.split('\n').slice(0, 3).join(' | ')}`); continue; }
     const { session: s2, observation: o } = imported;
     const problems = [];
