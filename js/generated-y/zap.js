@@ -56,8 +56,9 @@ import {
     unstuck, wake_nearto, wakeup, xkilled
 } from './mon.js';
 import {
-    canseemon, docrt, glyph_at, knowninvisible, map_invisible, newsym, newsym_force, nul_glyphinfo,
-    sensemon, shieldeff, tmp_at, unmap_invisible, unmap_object, zapdir_to_glyph
+    canseemon, docrt, glyph_at, glyph_otyp, glyph_pm, knowninvisible, map_invisible, newsym,
+    newsym_force, nul_glyphinfo, sensemon, shieldeff, tmp_at, unmap_invisible, unmap_object,
+    zapdir_to_glyph
 } from './display.js';
 import {
     Norep, You, You_feel, You_hear, Your, impossible, livelog_printf, pline, pline_The, pline_dir,
@@ -269,7 +270,8 @@ const $Gender_him = FLD.Gender_him, $Gender_his = FLD.Gender_his, $Role_mnum = F
       $objclass_oc_dir = FLD.objclass_oc_dir, $objclass_oc_magic = FLD.objclass_oc_magic,
       $objclass_oc_material = FLD.objclass_oc_material, $objclass_oc_merge = FLD.objclass_oc_merge,
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
-      $objclass_oc_oprop = FLD.objclass_oc_oprop, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
+      $objclass_oc_oprop = FLD.objclass_oc_oprop, $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
       $objclass_oc_uses_known = FLD.objclass_oc_uses_known, $oextra_omid = FLD.oextra_omid,
       $oextra_omonst = FLD.oextra_omonst, $permonst_cwt = FLD.permonst_cwt,
       $permonst_geno = FLD.permonst_geno, $permonst_mflags1 = FLD.permonst_mflags1,
@@ -6095,7 +6097,7 @@ export function* bhit(ddx, ddy, range, weapon, fhitm, fhito, pobj) {
                             ((!(yield* Y.icall((rn2_on_display_rng)(2))))
                                 ? NHC.GLYPH_MON_MALE_OFF
                                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                        : ((cptr.ldI32o((obj), $obj_corpsenm) +
+                        : ((glyph_pm(cptr.ldI32o((obj), $obj_corpsenm)) +
                             (((cptr.ld1so((obj), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                 NHM.CORPSTAT_FEMALE)
                                 ? ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
@@ -6160,7 +6162,7 @@ export function* bhit(ddx, ddy, range, weapon, fhitm, fhito, pobj) {
                             : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                 NHC.GLYPH_OBJ_OFF) | 0))
                         : ((cptr.ldI16o((obj), $obj_otyp) == NHC.CORPSE)
-                            ? (((cptr.ldI32o((obj), $obj_corpsenm) +
+                            ? (((glyph_pm(cptr.ldI32o((obj), $obj_corpsenm)) +
                                 ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,
@@ -6214,7 +6216,7 @@ export function* bhit(ddx, ddy, range, weapon, fhitm, fhito, pobj) {
                                                 NHC.BOULDER))
                                         ? NHC.GLYPH_OBJ_PILETOP_OFF
                                         : NHC.GLYPH_OBJ_OFF)) | 0))
-                                : (((cptr.ldI16o((obj), $obj_otyp) +
+                                : (((glyph_otyp(cptr.ldI16o((obj), $obj_otyp)) +
                                     ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,
@@ -6252,7 +6254,7 @@ export function* bhit(ddx, ddy, range, weapon, fhitm, fhito, pobj) {
                             ((!(yield* Y.icall((rn2_on_display_rng)(2))))
                                 ? NHC.GLYPH_MON_MALE_OFF
                                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                        : ((cptr.ldI32o((obj), $obj_corpsenm) +
+                        : ((glyph_pm(cptr.ldI32o((obj), $obj_corpsenm)) +
                             (((cptr.ld1so((obj), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                 NHM.CORPSTAT_FEMALE)
                                 ? ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
@@ -6317,7 +6319,7 @@ export function* bhit(ddx, ddy, range, weapon, fhitm, fhito, pobj) {
                             : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                 NHC.GLYPH_OBJ_OFF) | 0))
                         : ((cptr.ldI16o((obj), $obj_otyp) == NHC.CORPSE)
-                            ? (((cptr.ldI32o((obj), $obj_corpsenm) +
+                            ? (((glyph_pm(cptr.ldI32o((obj), $obj_corpsenm)) +
                                 ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,
@@ -6371,7 +6373,7 @@ export function* bhit(ddx, ddy, range, weapon, fhitm, fhito, pobj) {
                                                 NHC.BOULDER))
                                         ? NHC.GLYPH_OBJ_PILETOP_OFF
                                         : NHC.GLYPH_OBJ_OFF)) | 0))
-                                : (((cptr.ldI16o((obj), $obj_otyp) +
+                                : (((glyph_otyp(cptr.ldI16o((obj), $obj_otyp)) +
                                     ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,

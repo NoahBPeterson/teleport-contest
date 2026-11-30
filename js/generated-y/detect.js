@@ -29,9 +29,9 @@ import {
 } from './decl.js';
 import {
     back_to_glyph, canseemon, cls, docrt, feel_location, feel_newsym, flash_glyph_at, flush_screen,
-    glyph_at, magic_map_background, map_background, map_engraving, map_invisible, map_object,
-    map_trap, mon_visible, newsym, see_monsters, sensemon, show_glyph, swallowed, under_ground,
-    under_water, unmap_invisible, unmap_object, warning_of, xy_set_wall_state
+    glyph_at, glyph_pm, magic_map_background, map_background, map_engraving, map_invisible,
+    map_object, map_trap, mon_visible, newsym, see_monsters, sensemon, show_glyph, swallowed,
+    under_ground, under_water, unmap_invisible, unmap_object, warning_of, xy_set_wall_state
 } from './display.js';
 import { getpos } from './getpos.js';
 import {
@@ -136,11 +136,12 @@ const $NhRegion_glyph = FLD.NhRegion_glyph, $Race_mnum = FLD.Race_mnum,
       $obj_oy = FLD.obj_oy, $obj_quan = FLD.obj_quan, $obj_spe = FLD.obj_spe,
       $obj_tknown = FLD.obj_tknown, $obj_v = FLD.obj_v, $objclass_oc_class = FLD.objclass_oc_class,
       $objclass_oc_material = FLD.objclass_oc_material, $objclass_oc_merge = FLD.objclass_oc_merge,
-      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mlet = FLD.permonst_mlet,
-      $permonst_pmidx = FLD.permonst_pmidx, $prop_blocked = FLD.prop_blocked,
-      $prop_intrinsic = FLD.prop_intrinsic, $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags,
-      $rm_horizontal = FLD.rm_horizontal, $rm_roomno = FLD.rm_roomno, $rm_seenv = FLD.rm_seenv,
-      $rm_typ = FLD.rm_typ, $rm_waslit = FLD.rm_waslit, $sizeof_class_sym = FLD.sizeof_class_sym,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $permonst_mflags1 = FLD.permonst_mflags1,
+      $permonst_mlet = FLD.permonst_mlet, $permonst_pmidx = FLD.permonst_pmidx,
+      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
+      $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags, $rm_horizontal = FLD.rm_horizontal,
+      $rm_roomno = FLD.rm_roomno, $rm_seenv = FLD.rm_seenv, $rm_typ = FLD.rm_typ,
+      $rm_waslit = FLD.rm_waslit, $sizeof_class_sym = FLD.sizeof_class_sym,
       $sizeof_coord = FLD.sizeof_coord, $sizeof_crystalballlevels = FLD.sizeof_crystalballlevels,
       $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
       $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
@@ -419,20 +420,26 @@ function* map_monst(mtmp, showtail) {
     )) == 32)
             ? (((Hallucination()
                 ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                : (cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx))) +
+                : glyph_pm((cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx)))) +
                 (((cptr.ldBits(cptr.add((mtmp), $monst_female), 0, 1, 0) | 0) == 0)
                     ? NHC.GLYPH_DETECT_MALE_OFF
                     : NHC.GLYPH_DETECT_FEM_OFF)) | 0)
             : (cptr.ld1so(mtmp, $monst_mtame)
                 ? (((Hallucination()
                     ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                    : (cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx))) +
+                    : glyph_pm((cptr.ldI32o(
+                        (cptr.ldPtro((mtmp), $monst_data)),
+                        $permonst_pmidx
+                    )))) +
                     (((cptr.ldBits(cptr.add((mtmp), $monst_female), 0, 1, 0) | 0) == 0)
                         ? NHC.GLYPH_PET_MALE_OFF
                         : NHC.GLYPH_PET_FEM_OFF)) | 0)
                 : (((Hallucination()
                     ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                    : (cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx))) +
+                    : glyph_pm((cptr.ldI32o(
+                        (cptr.ldPtro((mtmp), $monst_data)),
+                        $permonst_pmidx
+                    )))) +
                     (((cptr.ldBits(cptr.add((mtmp), $monst_female), 0, 1, 0) | 0) == 0)
                         ? NHC.GLYPH_MON_MALE_OFF
                         : NHC.GLYPH_MON_FEM_OFF)) | 0));
@@ -1454,10 +1461,10 @@ export function* monster_detect(otmp, mclass) {
                 ((cptr.ldPtro(u, $you_usteed) && mon_visible(cptr.ldPtro(u, $you_usteed)))
                     ? (((Hallucination()
                         ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                        : (cptr.ldI32o(
+                        : glyph_pm((cptr.ldI32o(
                             (cptr.ldPtro((cptr.ldPtro(u, $you_usteed)), $monst_data)),
                             $permonst_pmidx
-                        ))) +
+                        )))) +
                         (((cptr.ldBits(
                             cptr.add((cptr.ldPtro(u, $you_usteed)), $monst_female),
                             0,
@@ -3343,7 +3350,10 @@ function* findone(zx, zy, whatfound) {
                 zy,
                 (((Hallucination()
                     ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                    : (cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx))) +
+                    : glyph_pm((cptr.ldI32o(
+                        (cptr.ldPtro((mtmp), $monst_data)),
+                        $permonst_pmidx
+                    )))) +
                     (((cptr.ldBits(cptr.add((mtmp), $monst_female), 0, 1, 0) | 0) == 0)
                         ? NHC.GLYPH_MON_MALE_OFF
                         : NHC.GLYPH_MON_FEM_OFF)) |
@@ -3368,7 +3378,10 @@ function* findone(zx, zy, whatfound) {
                 zy,
                 (((Hallucination()
                     ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                    : (cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx))) +
+                    : glyph_pm((cptr.ldI32o(
+                        (cptr.ldPtro((mtmp), $monst_data)),
+                        $permonst_pmidx
+                    )))) +
                     (((cptr.ldBits(cptr.add((mtmp), $monst_female), 0, 1, 0) | 0) == 0)
                         ? NHC.GLYPH_MON_MALE_OFF
                         : NHC.GLYPH_MON_FEM_OFF)) |
@@ -3891,10 +3904,10 @@ export function* find_trap(trap) {
             ((cptr.ldPtro(u, $you_usteed) && mon_visible(cptr.ldPtro(u, $you_usteed)))
                 ? (((Hallucination()
                     ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                    : (cptr.ldI32o(
+                    : glyph_pm((cptr.ldI32o(
                         (cptr.ldPtro((cptr.ldPtro(u, $you_usteed)), $monst_data)),
                         $permonst_pmidx
-                    ))) +
+                    )))) +
                     (((cptr.ldBits(
                         cptr.add((cptr.ldPtro(u, $you_usteed)), $monst_female),
                         0,
@@ -4489,10 +4502,10 @@ function* reveal_terrain_getglyph(x, y, swallowed, default_glyph, which_subset) 
         if (keep_mons && ((x) == cptr.ldI16(u) && (y) == cptr.ldI16o(u, $you_uy)) && swallowed) {
             glyph = (((Hallucination()
                 ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                : (cptr.ldI32o(
+                : glyph_pm((cptr.ldI32o(
                     (cptr.ldPtro((cptr.ldPtro(u, $you_ustuck)), $monst_data)),
                     $permonst_pmidx
-                ))) +
+                )))) +
                     (((cptr.ldBits(
                         cptr.add((cptr.ldPtro(u, $you_ustuck)), $monst_female),
                         0,

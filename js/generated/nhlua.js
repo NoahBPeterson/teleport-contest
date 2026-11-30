@@ -3078,7 +3078,7 @@ function nhl_gamestate(L) {
         void cptr.memcpy(
             cptr.add(svm, $instance_globals_saved_m_mvitals),
             cptr.ldPtro(gg, $instance_globals_g_gmst_mvitals),
-            1532n
+            1660n
         );
         /* clear user-given object type names */
         for (otyp = 0; otyp < NHC.NUM_OBJECTS; otyp++)
@@ -3117,11 +3117,11 @@ function nhl_gamestate(L) {
             cptr.add(svd, $instance_globals_saved_d_disco),
             962n
         );
-        cptr.stPtro(gg, $instance_globals_g_gmst_mvitals, alloc(1532));
+        cptr.stPtro(gg, $instance_globals_g_gmst_mvitals, alloc(1660));
         void cptr.memcpy(
             cptr.ldPtro(gg, $instance_globals_g_gmst_mvitals),
             cptr.add(svm, $instance_globals_saved_m_mvitals),
-            1532n
+            1660n
         );
         void cptr.memcpy(cptr.add(gg, $instance_globals_g_gmst_spl_book), svs, 344n);
         void __builtin___memset_chk(svs, 0, 344n, __builtin_object_size(svs, 0));

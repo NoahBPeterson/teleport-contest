@@ -141,6 +141,7 @@ import { dozap } from './zap.js';
 import { d, rn2, rnd } from './rnd.js';
 import { On_stairs_dn, On_stairs_up, stairway_at } from './stairs.js';
 import { defsyms } from './drawing.js';
+import { objects } from './objects.js';
 import { which_armor } from './worn.js';
 import { linedup } from './mthrowu.js';
 import { getnow } from './calendar.js';
@@ -232,17 +233,18 @@ const $Cmd_bind_cmd = FLD.Cmd_bind_cmd, $Cmd_bind_next = FLD.Cmd_bind_next,
       $monst_mpeaceful = FLD.monst_mpeaceful, $monst_mtame = FLD.monst_mtame,
       $nhcoord_y = FLD.nhcoord_y, $nhrect_hx = FLD.nhrect_hx, $nhrect_hy = FLD.nhrect_hy,
       $nhrect_ly = FLD.nhrect_ly, $obj_invlet = FLD.obj_invlet, $obj_oclass = FLD.obj_oclass,
-      $obj_otyp = FLD.obj_otyp, $obj_v = FLD.obj_v, $permonst_mflags1 = FLD.permonst_mflags1,
-      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_mlet = FLD.permonst_mlet,
-      $permonst_msound = FLD.permonst_msound, $prop_intrinsic = FLD.prop_intrinsic,
-      $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ, $sinfo_done_hup = FLD.sinfo_done_hup,
-      $sinfo_exiting = FLD.sinfo_exiting, $sinfo_in_moveloop = FLD.sinfo_in_moveloop,
-      $sinfo_input_state = FLD.sinfo_input_state,
+      $obj_otyp = FLD.obj_otyp, $obj_v = FLD.obj_v, $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
+      $permonst_mlet = FLD.permonst_mlet, $permonst_msound = FLD.permonst_msound,
+      $prop_intrinsic = FLD.prop_intrinsic, $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ,
+      $sinfo_done_hup = FLD.sinfo_done_hup, $sinfo_exiting = FLD.sinfo_exiting,
+      $sinfo_in_moveloop = FLD.sinfo_in_moveloop, $sinfo_input_state = FLD.sinfo_input_state,
       $sinfo_something_worth_saving = FLD.sinfo_something_worth_saving,
       $sizeof_ext_func_tab = FLD.sizeof_ext_func_tab, $sizeof_menu_item = FLD.sizeof_menu_item,
-      $sizeof_nhrect = FLD.sizeof_nhrect, $sizeof_permonst = FLD.sizeof_permonst,
-      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
-      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_symdef = FLD.sizeof_symdef,
+      $sizeof_nhrect = FLD.sizeof_nhrect, $sizeof_objclass = FLD.sizeof_objclass,
+      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
+      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
+      $sizeof_symdef = FLD.sizeof_symdef,
       $sound_procs_sound_exit_nhsound = FLD.sound_procs_sound_exit_nhsound,
       $stairway_isladder = FLD.stairway_isladder, $stairway_up = FLD.stairway_up,
       $symdef_explanation = FLD.symdef_explanation, $trap_tseen = FLD.trap_tseen,

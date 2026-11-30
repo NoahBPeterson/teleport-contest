@@ -2126,7 +2126,7 @@ export function decl_globals_init() {
     cptr.memcpy(svi, init_svi, 4);
     cptr.memcpy(svk, init_svk, 272);
     cptr.memcpy(svl, init_svl, 42568);
-    cptr.memcpy(svm, init_svm, 1552);
+    cptr.memcpy(svm, init_svm, 1680);
     cptr.memcpy(svn, init_svn, 52);
     cptr.memcpy(svo, init_svo, 24);
     cptr.memcpy(svp, init_svp, 96);

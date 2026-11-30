@@ -53,11 +53,11 @@ import { is_magic_key, touch_artifact } from './artifact.js';
 import { can_reach_floor, cant_reach_floor } from './engrave.js';
 import { Some_Monnam, hliquid, mon_nam } from './do_name.js';
 import { is_db_wall, is_drawbridge_wall, is_lava, is_pool } from './dbridge.js';
+import { objects } from './objects.js';
 import { mons } from './monst.js';
 import { stumble_onto_mimic } from './uhitm.js';
 import { maybe_absorb_item } from './steal.js';
 import { on_level, update_mapseen_for } from './dungeon.js';
-import { objects } from './objects.js';
 import { container_at, doloot } from './pickup.js';
 import { closed_door, mb_trapped } from './monmove.js';
 import { dokick } from './dokick.js';
@@ -96,17 +96,17 @@ const $Role_mnum = FLD.Role_mnum, $c_common_strings_c_Something = FLD.c_common_s
       $obj_oy = FLD.obj_oy, $obj_quan = FLD.obj_quan, $obj_spe = FLD.obj_spe,
       $obj_tknown = FLD.obj_tknown, $obj_v = FLD.obj_v, $obj_where = FLD.obj_where,
       $objclass_oc_material = FLD.objclass_oc_material,
-      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $objclass_oc_wldam = FLD.objclass_oc_wldam,
-      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_msize = FLD.permonst_msize,
-      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
-      $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ, $sizeof_objclass = FLD.sizeof_objclass,
-      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
-      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
-      $u_roleplay_deaf = FLD.u_roleplay_deaf, $xlock_s_box = FLD.xlock_s_box,
-      $xlock_s_chance = FLD.xlock_s_chance, $xlock_s_magic_key = FLD.xlock_s_magic_key,
-      $xlock_s_picktyp = FLD.xlock_s_picktyp, $xlock_s_usedtime = FLD.xlock_s_usedtime,
-      $you_dx = FLD.you_dx, $you_dy = FLD.you_dy, $you_dz = FLD.you_dz,
-      $you_uinwater = FLD.you_uinwater, $you_uprops = FLD.you_uprops,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
+      $objclass_oc_wldam = FLD.objclass_oc_wldam, $permonst_mflags1 = FLD.permonst_mflags1,
+      $permonst_msize = FLD.permonst_msize, $prop_blocked = FLD.prop_blocked,
+      $prop_intrinsic = FLD.prop_intrinsic, $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ,
+      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
+      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
+      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $u_roleplay_deaf = FLD.u_roleplay_deaf,
+      $xlock_s_box = FLD.xlock_s_box, $xlock_s_chance = FLD.xlock_s_chance,
+      $xlock_s_magic_key = FLD.xlock_s_magic_key, $xlock_s_picktyp = FLD.xlock_s_picktyp,
+      $xlock_s_usedtime = FLD.xlock_s_usedtime, $you_dx = FLD.you_dx, $you_dy = FLD.you_dy,
+      $you_dz = FLD.you_dz, $you_uinwater = FLD.you_uinwater, $you_uprops = FLD.you_uprops,
       $you_uroleplay = FLD.you_uroleplay, $you_ushops = FLD.you_ushops,
       $you_usteed = FLD.you_usteed, $you_ustuck = FLD.you_ustuck, $you_uswallow = FLD.you_uswallow,
       $you_utrap = FLD.you_utrap, $you_utraptype = FLD.you_utraptype, $you_uy = FLD.you_uy,

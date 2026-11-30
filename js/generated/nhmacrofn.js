@@ -44,13 +44,14 @@ const $dlevel_t_flags = FLD.dlevel_t_flags, $engr_engr_x = FLD.engr_engr_x,
       $obj_oextra = FLD.obj_oextra, $obj_otyp = FLD.obj_otyp, $obj_quan = FLD.obj_quan,
       $obj_spe = FLD.obj_spe, $objclass_oc_big = FLD.objclass_oc_big,
       $objclass_oc_dir = FLD.objclass_oc_dir, $objclass_oc_material = FLD.objclass_oc_material,
-      $objclass_oc_oc1 = FLD.objclass_oc_oc1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
-      $oextra_omailcmd = FLD.oextra_omailcmd, $oextra_omid = FLD.oextra_omid,
-      $oextra_omonst = FLD.oextra_omonst, $permonst_mattk = FLD.permonst_mattk,
-      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
-      $permonst_mlet = FLD.permonst_mlet, $permonst_mresists = FLD.permonst_mresists,
-      $permonst_msize = FLD.permonst_msize, $q_score_leader_m_id = FLD.q_score_leader_m_id,
-      $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ, $sizeof_attack = FLD.sizeof_attack,
+      $objclass_oc_oc1 = FLD.objclass_oc_oc1, $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $oextra_omailcmd = FLD.oextra_omailcmd,
+      $oextra_omid = FLD.oextra_omid, $oextra_omonst = FLD.oextra_omonst,
+      $permonst_mattk = FLD.permonst_mattk, $permonst_mflags1 = FLD.permonst_mflags1,
+      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_mlet = FLD.permonst_mlet,
+      $permonst_mresists = FLD.permonst_mresists, $permonst_msize = FLD.permonst_msize,
+      $q_score_leader_m_id = FLD.q_score_leader_m_id, $rm_flags = FLD.rm_flags,
+      $rm_typ = FLD.rm_typ, $sizeof_attack = FLD.sizeof_attack,
       $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
       $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
       $trap_launch = FLD.trap_launch, $trap_ttyp = FLD.trap_ttyp, $you_uy = FLD.you_uy,
@@ -159,7 +160,17 @@ export function IS_WALL(typ) { return ((typ) && (typ) <= NHC.DBWALL ? 1 : 0); }
 
 /** C: include/obj.h — the `Is_box(o)` macro body */
 export function Is_box(o) {
-    return (cptr.ldI16o((o), $obj_otyp) == NHC.LARGE_BOX || cptr.ldI16o((o), $obj_otyp) == NHC.CHEST
+    return (cptr.ldI16o((o), $obj_otyp) == NHC.LARGE_BOX ||
+        cptr.ldI16o((o), $obj_otyp) == NHC.CHEST ||
+        cptr.ldBits(
+            cptr.add(
+                cptr.add(objects, cptr.ldI16o((o), $obj_otyp), $sizeof_objclass),
+                $objclass_oc_spare1
+            ),
+            2,
+            6,
+            0
+        ) | 0
         ? 1
         : 0);
 }
@@ -175,7 +186,16 @@ export function Is_candle(otmp) {
 /** C: include/obj.h — the `Is_container(o)` macro body */
 export function Is_container(o) {
     return (cptr.ldI16o((o), $obj_otyp) >= NHC.LARGE_BOX &&
-        cptr.ldI16o((o), $obj_otyp) <= NHC.BAG_OF_TRICKS
+        cptr.ldI16o((o), $obj_otyp) <= NHC.BAG_OF_TRICKS ||
+        cptr.ldBits(
+            cptr.add(
+                cptr.add(objects, cptr.ldI16o((o), $obj_otyp), $sizeof_objclass),
+                $objclass_oc_spare1
+            ),
+            2,
+            6,
+            0
+        ) | 0
         ? 1
         : 0);
 }
@@ -283,7 +303,17 @@ export function SchroedingersBox(o) {
 export function Waterproof_container(o) {
     return (cptr.ldI16o((o), $obj_otyp) == NHC.OILSKIN_SACK ||
         cptr.ldI16o((o), $obj_otyp) == NHC.ICE_BOX ||
-        (cptr.ldI16o((o), $obj_otyp) == NHC.LARGE_BOX || cptr.ldI16o((o), $obj_otyp) == NHC.CHEST)
+        (cptr.ldI16o((o), $obj_otyp) == NHC.LARGE_BOX ||
+            cptr.ldI16o((o), $obj_otyp) == NHC.CHEST ||
+            cptr.ldBits(
+                cptr.add(
+                    cptr.add(objects, cptr.ldI16o((o), $obj_otyp), $sizeof_objclass),
+                    $objclass_oc_spare1
+                ),
+                2,
+                6,
+                0
+            ) | 0)
         ? 1
         : 0);
 }

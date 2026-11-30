@@ -68,7 +68,7 @@ const $Align_value = FLD.Align_value, $Race_mnum = FLD.Race_mnum, $Role_mnum = F
       $objclass_oc_charged = FLD.objclass_oc_charged, $objclass_oc_class = FLD.objclass_oc_class,
       $objclass_oc_descr_idx = FLD.objclass_oc_descr_idx,
       $objclass_oc_magic = FLD.objclass_oc_magic, $objclass_oc_oc2 = FLD.objclass_oc_oc2,
-      $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
       $objclass_oc_uses_known = FLD.objclass_oc_uses_known,
       $objdescr_oc_descr = FLD.objdescr_oc_descr, $prop_intrinsic = FLD.prop_intrinsic,
       $sizeof_Align = FLD.sizeof_Align, $sizeof_def_skill = FLD.sizeof_def_skill,

@@ -76,8 +76,8 @@ import {
 } from './mkobj.js';
 import { bury_an_obj } from './dig.js';
 import {
-    canseemon, docrt, flash_glyph_at, newsym, see_monsters, sensemon, shieldeff, swallowed,
-    unmap_object
+    canseemon, docrt, flash_glyph_at, glyph_pm, newsym, see_monsters, sensemon, shieldeff,
+    swallowed, unmap_object
 } from './display.js';
 import {
     dist2, eos, highc, mungspaces, nh_snprintf, online2, ordin, s_suffix, sgn, strncmpi, upstart
@@ -9466,7 +9466,7 @@ export function flash_mon(mtmp) {
         my,
         (((Hallucination()
             ? ((rn2_on_display_rng)(NHC.NUMMONS))
-            : (cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx))) +
+            : glyph_pm((cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx)))) +
             (((cptr.ldBits(cptr.add((mtmp), $monst_female), 0, 1, 0) | 0) == 0)
                 ? NHC.GLYPH_MON_MALE_OFF
                 : NHC.GLYPH_MON_FEM_OFF)) |

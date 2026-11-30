@@ -52,7 +52,7 @@ import {
 } from './mkobj.js';
 import { passive_obj, shade_miss } from './uhitm.js';
 import { mons } from './monst.js';
-import { canseemon, newsym, sensemon, tmp_at } from './display.js';
+import { canseemon, glyph_otyp, glyph_pm, newsym, sensemon, tmp_at } from './display.js';
 import { Monnam, hliquid, mon_nam, some_mon_nam } from './do_name.js';
 import { discover_object, observe_object } from './o_init.js';
 import { extract_from_minvent, find_mac } from './worn.js';
@@ -1328,7 +1328,7 @@ export function m_throw(mon, x, y, dx, dy, range, obj) {
                             ((!(rn2_on_display_rng)(2))
                                 ? NHC.GLYPH_MON_MALE_OFF
                                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                        : ((cptr.ldI32o((singleobj.v), $obj_corpsenm) +
+                        : ((glyph_pm(cptr.ldI32o((singleobj.v), $obj_corpsenm)) +
                             (((cptr.ld1so((singleobj.v), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                 NHM.CORPSTAT_FEMALE)
                                 ? ((cptr.ld1so((singleobj.v), $obj_where) == NHM.OBJ_FLOOR &&
@@ -1393,7 +1393,7 @@ export function m_throw(mon, x, y, dx, dy, range, obj) {
                             : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                 NHC.GLYPH_OBJ_OFF) | 0))
                         : ((cptr.ldI16o((singleobj.v), $obj_otyp) == NHC.CORPSE)
-                            ? (((cptr.ldI32o((singleobj.v), $obj_corpsenm) +
+                            ? (((glyph_pm(cptr.ldI32o((singleobj.v), $obj_corpsenm)) +
                                 ((cptr.ld1so((singleobj.v), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,
@@ -1447,7 +1447,7 @@ export function m_throw(mon, x, y, dx, dy, range, obj) {
                                                 NHC.BOULDER))
                                         ? NHC.GLYPH_OBJ_PILETOP_OFF
                                         : NHC.GLYPH_OBJ_OFF)) | 0))
-                                : (((cptr.ldI16o((singleobj.v), $obj_otyp) +
+                                : (((glyph_otyp(cptr.ldI16o((singleobj.v), $obj_otyp)) +
                                     ((cptr.ld1so((singleobj.v), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,
@@ -1485,7 +1485,7 @@ export function m_throw(mon, x, y, dx, dy, range, obj) {
                             ((!(rn2_on_display_rng)(2))
                                 ? NHC.GLYPH_MON_MALE_OFF
                                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                        : ((cptr.ldI32o((singleobj.v), $obj_corpsenm) +
+                        : ((glyph_pm(cptr.ldI32o((singleobj.v), $obj_corpsenm)) +
                             (((cptr.ld1so((singleobj.v), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                 NHM.CORPSTAT_FEMALE)
                                 ? ((cptr.ld1so((singleobj.v), $obj_where) == NHM.OBJ_FLOOR &&
@@ -1550,7 +1550,7 @@ export function m_throw(mon, x, y, dx, dy, range, obj) {
                             : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                 NHC.GLYPH_OBJ_OFF) | 0))
                         : ((cptr.ldI16o((singleobj.v), $obj_otyp) == NHC.CORPSE)
-                            ? (((cptr.ldI32o((singleobj.v), $obj_corpsenm) +
+                            ? (((glyph_pm(cptr.ldI32o((singleobj.v), $obj_corpsenm)) +
                                 ((cptr.ld1so((singleobj.v), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,
@@ -1604,7 +1604,7 @@ export function m_throw(mon, x, y, dx, dy, range, obj) {
                                                 NHC.BOULDER))
                                         ? NHC.GLYPH_OBJ_PILETOP_OFF
                                         : NHC.GLYPH_OBJ_OFF)) | 0))
-                                : (((cptr.ldI16o((singleobj.v), $obj_otyp) +
+                                : (((glyph_otyp(cptr.ldI16o((singleobj.v), $obj_otyp)) +
                                     ((cptr.ld1so((singleobj.v), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,
@@ -2043,7 +2043,7 @@ function return_from_mtoss(magr, otmp, tethered_weapon) {
                                 ((!(rn2_on_display_rng)(2))
                                     ? NHC.GLYPH_MON_MALE_OFF
                                     : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                            : ((cptr.ldI32o((otmp), $obj_corpsenm) +
+                            : ((glyph_pm(cptr.ldI32o((otmp), $obj_corpsenm)) +
                                 (((cptr.ld1so((otmp), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                     NHM.CORPSTAT_FEMALE)
                                     ? ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
@@ -2110,7 +2110,7 @@ function return_from_mtoss(magr, otmp, tethered_weapon) {
                                 : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                     NHC.GLYPH_OBJ_OFF) | 0))
                             : ((cptr.ldI16o((otmp), $obj_otyp) == NHC.CORPSE)
-                                ? (((cptr.ldI32o((otmp), $obj_corpsenm) +
+                                ? (((glyph_pm(cptr.ldI32o((otmp), $obj_corpsenm)) +
                                     ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,
@@ -2165,7 +2165,7 @@ function return_from_mtoss(magr, otmp, tethered_weapon) {
                                                     NHC.BOULDER))
                                             ? NHC.GLYPH_OBJ_PILETOP_OFF
                                             : NHC.GLYPH_OBJ_OFF)) | 0))
-                                    : (((cptr.ldI16o((otmp), $obj_otyp) +
+                                    : (((glyph_otyp(cptr.ldI16o((otmp), $obj_otyp)) +
                                         ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
                                             ((cptr.stPtro(
                                                 go,

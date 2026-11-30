@@ -18,7 +18,7 @@ import { Hallucination } from './nhprop.js';
 import { alloc, fmt_ptr } from './alloc.js';
 import { gv, svc, svl, svm, u } from './decl.js';
 import { You, impossible, pline } from './pline.js';
-import { canseemon, newsym, sensemon, show_glyph } from './display.js';
+import { canseemon, glyph_pm, newsym, sensemon, show_glyph } from './display.js';
 import { d, rn2, rn2_on_display_rng, rnd } from './rnd.js';
 import { mcalcmove } from './mon.js';
 import { mons } from './monst.js';
@@ -697,7 +697,9 @@ export function* see_wsegs(worm) {
 export function* detect_wsegs(worm, use_detection_glyph) {
     let num;
     let curr = cptr.ldPtro(wtails, cptr.ldBits(cptr.add(worm, $monst_wormno), 1, 5, 0), 8);
-    let what_tail = (Hallucination() ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS)))) : NHC.PM_LONG_WORM_TAIL);
+    let what_tail = (Hallucination()
+            ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
+            : glyph_pm(NHC.PM_LONG_WORM_TAIL));
 
     while (!cptr.eq(
         curr,

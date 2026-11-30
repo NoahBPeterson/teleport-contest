@@ -94,8 +94,8 @@ import {
 } from './mondata.js';
 import { genders } from './role.js';
 import {
-    canseemon, feel_newsym, glyph_at, map_invisible, map_object, newsym, nul_glyphinfo, sensemon,
-    tmp_at, unmap_invisible
+    canseemon, feel_newsym, glyph_at, glyph_otyp, glyph_pm, map_invisible, map_object, newsym,
+    nul_glyphinfo, sensemon, tmp_at, unmap_invisible
 } from './display.js';
 import {
     attach_egg_hatch_timeout, begin_burn, end_burn, kill_egg, obj_has_timer, spot_stop_timers,
@@ -1059,7 +1059,7 @@ function* its_dead(rx, ry, resp) {
                 ? ((Hallucination())
                     ? (((((yield* Y.icall((rn2)(NHC.NUMMONS))))) +
                         ((!(yield* Y.icall((rn2)(2)))) ? NHC.GLYPH_MON_MALE_OFF : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                    : ((cptr.ldI32o((corpse), $obj_corpsenm) +
+                    : ((glyph_pm(cptr.ldI32o((corpse), $obj_corpsenm)) +
                         (((cptr.ld1so((corpse), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                             NHM.CORPSTAT_FEMALE)
                             ? ((cptr.ld1so((corpse), $obj_where) == NHM.OBJ_FLOOR &&
@@ -1122,7 +1122,7 @@ function* its_dead(rx, ry, resp) {
                         ? ((((yield* Y.icall((rn2)(NHC.NUMMONS)))) + NHC.GLYPH_BODY_OFF) | 0)
                         : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) + NHC.GLYPH_OBJ_OFF) | 0))
                     : ((cptr.ldI16o((corpse), $obj_otyp) == NHC.CORPSE)
-                        ? (((cptr.ldI32o((corpse), $obj_corpsenm) +
+                        ? (((glyph_pm(cptr.ldI32o((corpse), $obj_corpsenm)) +
                             ((cptr.ld1so((corpse), $obj_where) == NHM.OBJ_FLOOR &&
                                 ((cptr.stPtro(
                                     go,
@@ -1175,7 +1175,7 @@ function* its_dead(rx, ry, resp) {
                                             NHC.BOULDER))
                                     ? NHC.GLYPH_OBJ_PILETOP_OFF
                                     : NHC.GLYPH_OBJ_OFF)) | 0))
-                            : (((cptr.ldI16o((corpse), $obj_otyp) +
+                            : (((glyph_otyp(cptr.ldI16o((corpse), $obj_otyp)) +
                                 ((cptr.ld1so((corpse), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,

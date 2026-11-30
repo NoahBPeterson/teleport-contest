@@ -14,9 +14,12 @@
 // The imported module code is shared (loader.mjs importModule), never its state.
 
 import { importModule, checkDefinition, refuse } from './loader.mjs';
-import { awaitPromise } from './bridge.mjs';
+import * as Y from '../../yield-rt.js';
+import { awaitPromise, runModule } from './bridge.mjs';
 import { runSelector } from './selector.mjs';
 import { replacedDungeonLua } from './dungeon.mjs';
+import { buildTypes, COLORS } from './content.mjs';
+import { builderApi } from './des.mjs';
 
 /** Events a module may listen to, and how a listener's answer ends the loop (API.md §3). */
 const EVENTS = {
@@ -39,22 +42,25 @@ export class ExtensionHost {
         this.loaded = [];                    // enabled modules, once imported: {listing, ns, state, definition}
         this.branch = null;                  // the loaded definition that replaces Sokoban, if any
         this.listeners = Object.fromEntries(Object.keys(EVENTS).map((e) => [e, []]));
-        this._c = null;
+        this.types = { objects: new Map(), monsters: new Map(), likeOtyp: [], likePm: [] }; // content.mjs
+        this.descriptions = new Map();       // ledger -> Map "x,y" -> map description (des.mjs)
+        this.cmods = null;                   // the transpiled modules the host calls, once loaded
         const g = globalThis;
         g.ext_hook = this.hook.bind(this);
-        g.ext_ask = () => 0;
+        g.ext_ask = this.ask.bind(this);
         g.ext_text = this.text.bind(this);
     }
 
     /** The transpiled modules the host calls into, loaded once. */
     *c() {
-        if (!this._c) {
-            const names = ['termcap', 'wintty', 'windows', 'nhprop', 'display', 'nhmacro'];
+        if (!this.cmods) {
+            const names = ['termcap', 'wintty', 'windows', 'nhprop', 'display', 'nhmacro', 'objects', 'monst', 'decl',
+                'mondata', 'lapi', 'lauxlib', 'dungeon', 'rnd'];
             const mods = yield* awaitPromise(Promise.all(names.map((n) => this.graph.load(`${n}.js`))));
-            this._c = Object.fromEntries(names.map((n, i) => [n, mods[i]]));
-            this._c.NHM = this._c.nhmacro;
+            this.cmods = Object.fromEntries(names.map((n, i) => [n, mods[i]]));
+            this.cmods.NHM = this.cmods.nhmacro;
         }
-        return this._c;
+        return this.cmods;
     }
 
     /** ext_hook: C reached an extension event. Returns 0 for "NetHack goes on natively". */
@@ -64,7 +70,21 @@ export class ExtensionHost {
         case NHC.EXT_SELECTOR: return yield* runSelector(this);
         case NHC.EXT_LOAD: yield* this.load(); return 0;
         case NHC.EXT_DUNGEON_READY: this.dungeonReady(); return 0;
-        default: return 0; // EXT_BUILD: module level builders come with des.* (plan P2)
+        case NHC.EXT_BUILD: return yield* this.build(p, this.graph.cptr.cstr(s));
+        default: return 0;
+        }
+    }
+
+    /** ext_ask: a synchronous answer for C; 0 means "native". */
+    ask(q, a, b, p) {
+        const { NHC } = this.graph, t = this.types;
+        switch (q) {
+        case NHC.EXT_NOBJ: return t.objects.size;
+        case NHC.EXT_NMONS: return t.monsters.size;
+        case NHC.EXT_LIKE_OTYP: return t.likeOtyp[a - NHC.NUM_OBJECTS] ?? a;
+        case NHC.EXT_LIKE_PM: return t.likePm[a - NHC.NUMMONS] ?? a;
+        case NHC.EXT_MAP_GLYPH: return this.mapGlyph(a, b, p);
+        default: return 0;
         }
     }
 
@@ -77,6 +97,10 @@ export class ExtensionHost {
             const id = cptr.cstr(s);
             const name = this.branch.levels.find((lv) => lv.id === id)?.displayName;
             return name ? cptr.lit(name) : null;
+        }
+        if (q === NHC.EXT_MAP_TEXT) { // farlook of a described square (API.md "api.des.map_description")
+            const d = this.descriptionAt(a >> 8, a & 0xff);
+            return d ? cptr.lit(d.text) : null;
         }
         return null;
     }
@@ -97,6 +121,8 @@ export class ExtensionHost {
             this.loaded.push(mod);
             ns.install(this.api(mod));
         }
+        // The types, once every module is installed (API.md "Where types go").
+        this.types = buildTypes(this.graph, yield* this.c(), this.loaded);
         // A replacement branch changes the dungeon layout before it is made.
         this.branch = this.loaded.find((m) => m.definition)?.definition ?? null;
         if (this.branch) this.graph.setBootFile('dungeon.lua', replacedDungeonLua(this.branch));
@@ -120,10 +146,73 @@ export class ExtensionHost {
         cptr.stI16o(svd, end + FLD.d_level_dlevel, 1); // the top level: base 1
     }
 
+    /**
+     * EXT_BUILD from load_lua(file): when `file` is a module level's, run its
+     * build(api) on the level's lua_State L (des.mjs) and answer 1, or 2 when
+     * the builder fails (NetHack then gives up on the level as on a bad .lua).
+     */
+    *build(L, file) {
+        const level = this.branch?.levels.find((lv) => `${lv.id}.lua` === file);
+        if (!level) return 0;
+        const mod = this.loaded.find((m) => m.definition === this.branch);
+        try {
+            yield* runModule(() => level.build(builderApi(this, mod, this.api(mod), L)));
+            return 1;
+        } catch (e) {
+            console.error(`extension module '${mod.listing.id}': level '${level.id}' failed to build:`, e);
+            return 2;
+        }
+    }
+
+    /** The map descriptions of one level (by ledger number). */
+    levelDescriptions(ledger) {
+        if (!this.descriptions.has(ledger)) this.descriptions.set(ledger, new Map());
+        return this.descriptions.get(ledger);
+    }
+
+    /** A map description as drawn: the symbol index (or literal character) and color it shows. */
+    description({ text, glyph, color }) {
+        const { NHC } = this.graph;
+        let symidx = -1, char = -1;
+        if (typeof glyph === 'string' && /^S_\w+$/.test(glyph) && NHC[glyph] !== undefined) symidx = NHC[glyph]; // SYM_OFF_P is 0
+        else if (typeof glyph === 'string' && /^[!-~]$/.test(glyph)) char = glyph.charCodeAt(0);
+        else if (glyph !== undefined) throw new TypeError(`api.des.map_description: bad glyph '${glyph}'`);
+        if (color !== undefined && !(color in COLORS)) throw new TypeError(`api.des.map_description: bad color '${color}'`);
+        return { text, symidx, char, color: color === undefined ? -1 : COLORS[color] };
+    }
+
+    /** The map description at (x, y) on the hero's level, if any. */
+    descriptionAt(x, y) {
+        if (!this.descriptions.size) return null;
+        const { cptr, FLD, decl: { u } } = this.graph;
+        return this.descriptions.get(this.cmods.dungeon.ledger_no(cptr.add(u, FLD.you_uz)))?.get(`${x},${y}`) ?? null;
+    }
+
+    /**
+     * EXT_MAP_GLYPH from map_glyphinfo(): draw a map description at (x, y)
+     * while the glyph shown is the square's own background (back_to_glyph,
+     * or a dark room over a room) (API.md "api.des.map_description").
+     */
+    mapGlyph(x, y, info) {
+        const { cptr, FLD, NHC } = this.graph;
+        const d = this.descriptionAt(x, y);
+        if (!d) return 0;
+        const glyph = cptr.ldI32o(info, 0), back = Y.drive(this.cmods.display.back_to_glyph)(x, y);
+        const room = (cmap) => cmap - NHC.S_ndoor + NHC.GLYPH_CMAP_A_OFF; // cmap_a_to_glyph
+        if (glyph !== back && !(glyph === room(NHC.S_darkroom) && back === room(NHC.S_room))) return 0;
+        const sym = FLD.glyph_info_gm + FLD.glyph_map_sym;           // struct classic_representation { color, symidx }
+        if (d.symidx >= 0) cptr.stI32o(info, sym + FLD.classic_representation_symidx, d.symidx);
+        if (d.color >= 0) cptr.stI32o(info, sym, d.color);
+        const ch = d.symidx >= 0 ? cptr.ld1uo(this.cmods.decl.gs, FLD.instance_globals_s_showsyms + d.symidx) : d.char;
+        if (ch >= 0) cptr.stI32o(info, FLD.glyph_info_ttychar, ch);
+        return 1;
+    }
+
     /** The `api` object one module's install(api) receives. */
     api(mod) {
         const host = this;
         return {
+            rn2: (n) => host.cmods.rnd.rn2(n),
             on(event, callback) {
                 if (!(event in EVENTS) || typeof callback !== 'function') throw new TypeError(`api.on: no event '${event}'`);
                 host.listeners[event].push({ mod, callback });

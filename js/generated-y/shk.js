@@ -56,7 +56,9 @@ import { angry_guards, mnearto, mnexto, mongone, pacify_guards, wake_nearto } fr
 import { choose_stairs } from './wizard.js';
 import { Shknam, is_izchak, saleable, shkname, shtypes } from './shknam.js';
 import { acurr, adjalign, exercise } from './attrib.js';
-import { canseemon, map_glyphinfo, map_invisible, newsym, sensemon } from './display.js';
+import {
+    canseemon, glyph_otyp, glyph_pm, map_glyphinfo, map_invisible, newsym, sensemon
+} from './display.js';
 import { record_achievement } from './insight.js';
 import { Hello, genders } from './role.js';
 import { locomotion, pronoun_gender, resist_conflict } from './mondata.js';
@@ -176,20 +178,21 @@ const $Gender_he = FLD.Gender_he, $Gender_him = FLD.Gender_him, $Gender_his = FL
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
       $objclass_oc_sell_maxseen = FLD.objclass_oc_sell_maxseen,
       $objclass_oc_sell_minseen = FLD.objclass_oc_sell_minseen,
-      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $objclass_oc_weight = FLD.objclass_oc_weight,
-      $oextra_omid = FLD.oextra_omid, $permonst_cnutrit = FLD.permonst_cnutrit,
-      $permonst_geno = FLD.permonst_geno, $permonst_mflags1 = FLD.permonst_mflags1,
-      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_mlet = FLD.permonst_mlet,
-      $permonst_mlevel = FLD.permonst_mlevel, $permonst_msound = FLD.permonst_msound,
-      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
-      $repo_location = FLD.repo_location, $rm_edge = FLD.rm_edge, $rm_flags = FLD.rm_flags,
-      $rm_roomno = FLD.rm_roomno, $rm_seenv = FLD.rm_seenv, $rm_typ = FLD.rm_typ,
-      $sizeof_Bill = FLD.sizeof_Bill, $sizeof_Gender = FLD.sizeof_Gender,
-      $sizeof_menu_item = FLD.sizeof_menu_item, $sizeof_mkroom = FLD.sizeof_mkroom,
-      $sizeof_mvitals = FLD.sizeof_mvitals, $sizeof_objclass = FLD.sizeof_objclass,
-      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
-      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
-      $sizeof_shclass = FLD.sizeof_shclass, $sizeof_sortbill_item = FLD.sizeof_sortbill_item,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
+      $objclass_oc_weight = FLD.objclass_oc_weight, $oextra_omid = FLD.oextra_omid,
+      $permonst_cnutrit = FLD.permonst_cnutrit, $permonst_geno = FLD.permonst_geno,
+      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
+      $permonst_mlet = FLD.permonst_mlet, $permonst_mlevel = FLD.permonst_mlevel,
+      $permonst_msound = FLD.permonst_msound, $prop_blocked = FLD.prop_blocked,
+      $prop_intrinsic = FLD.prop_intrinsic, $repo_location = FLD.repo_location,
+      $rm_edge = FLD.rm_edge, $rm_flags = FLD.rm_flags, $rm_roomno = FLD.rm_roomno,
+      $rm_seenv = FLD.rm_seenv, $rm_typ = FLD.rm_typ, $sizeof_Bill = FLD.sizeof_Bill,
+      $sizeof_Gender = FLD.sizeof_Gender, $sizeof_menu_item = FLD.sizeof_menu_item,
+      $sizeof_mkroom = FLD.sizeof_mkroom, $sizeof_mvitals = FLD.sizeof_mvitals,
+      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
+      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
+      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_shclass = FLD.sizeof_shclass,
+      $sizeof_sortbill_item = FLD.sizeof_sortbill_item,
       $sortbill_item_bidx = FLD.sortbill_item_bidx, $sortbill_item_cost = FLD.sortbill_item_cost,
       $sortbill_item_quan = FLD.sortbill_item_quan,
       $sortbill_item_queuedpay = FLD.sortbill_item_queuedpay,
@@ -2953,7 +2956,7 @@ function* menu_pick_pay_items(ibillct, ibill) {
                         ((!(yield* Y.icall((rn2_on_display_rng)(2))))
                             ? NHC.GLYPH_MON_MALE_OFF
                             : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                    : ((cptr.ldI32o((otmp), $obj_corpsenm) +
+                    : ((glyph_pm(cptr.ldI32o((otmp), $obj_corpsenm)) +
                         (((cptr.ld1so((otmp), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                             NHM.CORPSTAT_FEMALE)
                             ? ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
@@ -3017,7 +3020,7 @@ function* menu_pick_pay_items(ibillct, ibill) {
                         ? ((((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS)))) + NHC.GLYPH_BODY_OFF) | 0)
                         : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) + NHC.GLYPH_OBJ_OFF) | 0))
                     : ((cptr.ldI16o((otmp), $obj_otyp) == NHC.CORPSE)
-                        ? (((cptr.ldI32o((otmp), $obj_corpsenm) +
+                        ? (((glyph_pm(cptr.ldI32o((otmp), $obj_corpsenm)) +
                             ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
                                 ((cptr.stPtro(
                                     go,
@@ -3070,7 +3073,7 @@ function* menu_pick_pay_items(ibillct, ibill) {
                                             NHC.BOULDER))
                                     ? NHC.GLYPH_OBJ_PILETOP_OFF
                                     : NHC.GLYPH_OBJ_OFF)) | 0))
-                            : (((cptr.ldI16o((otmp), $obj_otyp) +
+                            : (((glyph_otyp(cptr.ldI16o((otmp), $obj_otyp)) +
                                 ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,

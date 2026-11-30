@@ -47,7 +47,8 @@ import {
 } from './objnam.js';
 import { dist2, distmin, nh_snprintf, s_suffix, sgn, strsubst, upstart } from './hacklib.js';
 import {
-    canseemon, cls, docrt, map_invisible, mon_visible, newsym, sensemon, shieldeff, show_glyph
+    canseemon, cls, docrt, glyph_pm, map_invisible, mon_visible, newsym, sensemon, shieldeff,
+    show_glyph
 } from './display.js';
 import {
     add_to_container, bcsign, obj_extract_self, place_object, splitobj, unbless, unknow_object,
@@ -97,10 +98,10 @@ import { in_rooms, losehp, nomul } from './hack.js';
 import { doorlock } from './lock.js';
 import { drop_boulder_on_monster, drop_boulder_on_player } from './read.js';
 import { make_blinded } from './potion.js';
+import { objects } from './objects.js';
 import { removed_from_icebox } from './pickup.js';
 import { mpickobj, remove_worn_item } from './steal.js';
 import { body_part } from './polyself.js';
-import { objects } from './objects.js';
 import { mwelded, welded } from './wield.js';
 import { arti_reflects, undiscovered_artifact } from './artifact.js';
 import { windowprocs } from './windows.js';
@@ -178,19 +179,20 @@ const $Gender_he = FLD.Gender_he, $Gender_him = FLD.Gender_him, $Race_mnum = FLD
       $obj_ox = FLD.obj_ox, $obj_oy = FLD.obj_oy, $obj_quan = FLD.obj_quan, $obj_spe = FLD.obj_spe,
       $obj_v = FLD.obj_v, $obj_where = FLD.obj_where, $objclass_oc_big = FLD.objclass_oc_big,
       $objclass_oc_dir = FLD.objclass_oc_dir, $objclass_oc_material = FLD.objclass_oc_material,
-      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $permonst_difficulty = FLD.permonst_difficulty,
-      $permonst_geno = FLD.permonst_geno, $permonst_mcolor = FLD.permonst_mcolor,
-      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
-      $permonst_mlet = FLD.permonst_mlet, $permonst_mmove = FLD.permonst_mmove,
-      $permonst_msize = FLD.permonst_msize, $permonst_pmidx = FLD.permonst_pmidx,
-      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
-      $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ,
-      $sizeof_Gender = FLD.sizeof_Gender, $sizeof_mvitals = FLD.sizeof_mvitals,
-      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
-      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
-      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $stairway_tolev = FLD.stairway_tolev,
-      $stairway_up = FLD.stairway_up, $trap_tseen = FLD.trap_tseen, $trap_ttyp = FLD.trap_ttyp,
-      $trap_tx = FLD.trap_tx, $trap_ty = FLD.trap_ty, $u_roleplay_deaf = FLD.u_roleplay_deaf,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
+      $permonst_difficulty = FLD.permonst_difficulty, $permonst_geno = FLD.permonst_geno,
+      $permonst_mcolor = FLD.permonst_mcolor, $permonst_mflags1 = FLD.permonst_mflags1,
+      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_mlet = FLD.permonst_mlet,
+      $permonst_mmove = FLD.permonst_mmove, $permonst_msize = FLD.permonst_msize,
+      $permonst_pmidx = FLD.permonst_pmidx, $prop_blocked = FLD.prop_blocked,
+      $prop_intrinsic = FLD.prop_intrinsic, $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags,
+      $rm_typ = FLD.rm_typ, $sizeof_Gender = FLD.sizeof_Gender,
+      $sizeof_mvitals = FLD.sizeof_mvitals, $sizeof_objclass = FLD.sizeof_objclass,
+      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
+      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
+      $stairway_tolev = FLD.stairway_tolev, $stairway_up = FLD.stairway_up,
+      $trap_tseen = FLD.trap_tseen, $trap_ttyp = FLD.trap_ttyp, $trap_tx = FLD.trap_tx,
+      $trap_ty = FLD.trap_ty, $u_roleplay_deaf = FLD.u_roleplay_deaf,
       $window_procs_win_cliparound = FLD.window_procs_win_cliparound,
       $window_procs_win_display_nhwindow = FLD.window_procs_win_display_nhwindow,
       $you_mfemale = FLD.you_mfemale, $you_twoweap = FLD.you_twoweap, $you_uac = FLD.you_uac,
@@ -4306,7 +4308,7 @@ function you_aggravate(mtmp) {
         cptr.ldI16o(mtmp, $monst_my),
         (((Hallucination()
             ? ((rn2_on_display_rng)(NHC.NUMMONS))
-            : (cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx))) +
+            : glyph_pm((cptr.ldI32o((cptr.ldPtro((mtmp), $monst_data)), $permonst_pmidx)))) +
             (((cptr.ldBits(cptr.add((mtmp), $monst_female), 0, 1, 0) | 0) == 0)
                 ? NHC.GLYPH_MON_MALE_OFF
                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
@@ -4317,10 +4319,10 @@ function you_aggravate(mtmp) {
         ((cptr.ldPtro(u, $you_usteed) && mon_visible(cptr.ldPtro(u, $you_usteed)))
             ? (((Hallucination()
                 ? ((rn2_on_display_rng)(NHC.NUMMONS))
-                : (cptr.ldI32o(
+                : glyph_pm((cptr.ldI32o(
                     (cptr.ldPtro((cptr.ldPtro(u, $you_usteed)), $monst_data)),
                     $permonst_pmidx
-                ))) +
+                )))) +
                 (((cptr.ldBits(cptr.add((cptr.ldPtro(u, $you_usteed)), $monst_female), 0, 1, 0) |
                     0) == 0)
                     ? NHC.GLYPH_RIDDEN_MALE_OFF

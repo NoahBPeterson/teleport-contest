@@ -64,7 +64,8 @@ import {
     near_capacity, nomul, obj_to_any
 } from './hack.js';
 import {
-    canseemon, flush_screen, map_glyphinfo, newsym, newsym_force, nul_glyphinfo, sensemon
+    canseemon, flush_screen, glyph_otyp, glyph_pm, map_glyphinfo, newsym, newsym_force,
+    nul_glyphinfo, sensemon
 } from './display.js';
 import { can_reach_floor, cant_reach_floor, freehand, read_engr_at } from './engrave.js';
 import {
@@ -181,16 +182,17 @@ const $Gender_his = FLD.Gender_his, $Role_mnum = FLD.Role_mnum,
       $obj_spe = FLD.obj_spe, $obj_timed = FLD.obj_timed, $obj_unpaid = FLD.obj_unpaid,
       $obj_v = FLD.obj_v, $obj_where = FLD.obj_where, $objclass_oc_class = FLD.objclass_oc_class,
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
-      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $oextra_omonst = FLD.oextra_omonst,
-      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
-      $permonst_msize = FLD.permonst_msize, $permonst_pmidx = FLD.permonst_pmidx,
-      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
-      $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ, $sizeof_Gender = FLD.sizeof_Gender,
-      $sizeof_class_sym = FLD.sizeof_class_sym, $sizeof_glyphinfo = FLD.sizeof_glyphinfo,
-      $sizeof_menu_item = FLD.sizeof_menu_item, $sizeof_objclass = FLD.sizeof_objclass,
-      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
-      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
-      $sizeof_skills = FLD.sizeof_skills, $trap_ttyp = FLD.trap_ttyp,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
+      $oextra_omonst = FLD.oextra_omonst, $permonst_mflags1 = FLD.permonst_mflags1,
+      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_msize = FLD.permonst_msize,
+      $permonst_pmidx = FLD.permonst_pmidx, $prop_blocked = FLD.prop_blocked,
+      $prop_intrinsic = FLD.prop_intrinsic, $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ,
+      $sizeof_Gender = FLD.sizeof_Gender, $sizeof_class_sym = FLD.sizeof_class_sym,
+      $sizeof_glyphinfo = FLD.sizeof_glyphinfo, $sizeof_menu_item = FLD.sizeof_menu_item,
+      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
+      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
+      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_skills = FLD.sizeof_skills,
+      $trap_ttyp = FLD.trap_ttyp,
       $window_procs_win_clear_nhwindow = FLD.window_procs_win_clear_nhwindow,
       $window_procs_win_create_nhwindow = FLD.window_procs_win_create_nhwindow,
       $window_procs_win_destroy_nhwindow = FLD.window_procs_win_destroy_nhwindow,
@@ -1824,7 +1826,7 @@ export function* query_objlist(qstr, olist_p, qflags, pick_list, how, allow) {
                                 ((!(yield* Y.icall((rn2_on_display_rng)(2))))
                                     ? NHC.GLYPH_MON_MALE_OFF
                                     : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                            : ((cptr.ldI32o((curr), $obj_corpsenm) +
+                            : ((glyph_pm(cptr.ldI32o((curr), $obj_corpsenm)) +
                                 (((cptr.ld1so((curr), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                     NHM.CORPSTAT_FEMALE)
                                     ? ((cptr.ld1so((curr), $obj_where) == NHM.OBJ_FLOOR &&
@@ -1891,7 +1893,7 @@ export function* query_objlist(qstr, olist_p, qflags, pick_list, how, allow) {
                                 : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                     NHC.GLYPH_OBJ_OFF) | 0))
                             : ((cptr.ldI16o((curr), $obj_otyp) == NHC.CORPSE)
-                                ? (((cptr.ldI32o((curr), $obj_corpsenm) +
+                                ? (((glyph_pm(cptr.ldI32o((curr), $obj_corpsenm)) +
                                     ((cptr.ld1so((curr), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,
@@ -1946,7 +1948,7 @@ export function* query_objlist(qstr, olist_p, qflags, pick_list, how, allow) {
                                                     NHC.BOULDER))
                                             ? NHC.GLYPH_OBJ_PILETOP_OFF
                                             : NHC.GLYPH_OBJ_OFF)) | 0))
-                                    : (((cptr.ldI16o((curr), $obj_otyp) +
+                                    : (((glyph_otyp(cptr.ldI16o((curr), $obj_otyp)) +
                                         ((cptr.ld1so((curr), $obj_where) == NHM.OBJ_FLOOR &&
                                             ((cptr.stPtro(
                                                 go,
@@ -2029,10 +2031,10 @@ export function* query_objlist(qstr, olist_p, qflags, pick_list, how, allow) {
         cptr.stPtr(any, fake_hero_object);
         tmpglyph = (((Hallucination()
             ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-            : (cptr.ldI32o(
+            : glyph_pm((cptr.ldI32o(
                 (cptr.ldPtro((cptr.add(gy, $instance_globals_y_youmonst)), $monst_data)),
                 $permonst_pmidx
-            ))) +
+            )))) +
                 (((cptr.ldBits(
                     cptr.add((cptr.add(gy, $instance_globals_y_youmonst)), $monst_female),
                     0,
@@ -3501,7 +3503,7 @@ function* doloot_core() {
                                             ((!(yield* Y.icall((rn2_on_display_rng)(2))))
                                                 ? NHC.GLYPH_MON_MALE_OFF
                                                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                                        : ((cptr.ldI32o((cobj.v), $obj_corpsenm) +
+                                        : ((glyph_pm(cptr.ldI32o((cobj.v), $obj_corpsenm)) +
                                             (((cptr.ld1so((cobj.v), $obj_spe) &
                                                 NHM.CORPSTAT_GENDER) ==
                                                 NHM.CORPSTAT_FEMALE)
@@ -3582,7 +3584,7 @@ function* doloot_core() {
                                             : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                                 NHC.GLYPH_OBJ_OFF) | 0))
                                         : ((cptr.ldI16o((cobj.v), $obj_otyp) == NHC.CORPSE)
-                                            ? (((cptr.ldI32o((cobj.v), $obj_corpsenm) +
+                                            ? (((glyph_pm(cptr.ldI32o((cobj.v), $obj_corpsenm)) +
                                                 ((cptr.ld1so((cobj.v), $obj_where) ==
                                                     NHM.OBJ_FLOOR &&
                                                     ((cptr.stPtro(
@@ -3647,7 +3649,7 @@ function* doloot_core() {
                                                                 NHC.BOULDER))
                                                         ? NHC.GLYPH_OBJ_PILETOP_OFF
                                                         : NHC.GLYPH_OBJ_OFF)) | 0))
-                                                : (((cptr.ldI16o((cobj.v), $obj_otyp) +
+                                                : (((glyph_otyp(cptr.ldI16o((cobj.v), $obj_otyp)) +
                                                     ((cptr.ld1so((cobj.v), $obj_where) ==
                                                         NHM.OBJ_FLOOR &&
                                                         ((cptr.stPtro(
@@ -5607,7 +5609,7 @@ function* choose_tip_container_menu() {
                             ((!(yield* Y.icall((rn2_on_display_rng)(2))))
                                 ? NHC.GLYPH_MON_MALE_OFF
                                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                        : ((cptr.ldI32o((otmp), $obj_corpsenm) +
+                        : ((glyph_pm(cptr.ldI32o((otmp), $obj_corpsenm)) +
                             (((cptr.ld1so((otmp), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                 NHM.CORPSTAT_FEMALE)
                                 ? ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
@@ -5672,7 +5674,7 @@ function* choose_tip_container_menu() {
                             : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                 NHC.GLYPH_OBJ_OFF) | 0))
                         : ((cptr.ldI16o((otmp), $obj_otyp) == NHC.CORPSE)
-                            ? (((cptr.ldI32o((otmp), $obj_corpsenm) +
+                            ? (((glyph_pm(cptr.ldI32o((otmp), $obj_corpsenm)) +
                                 ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,
@@ -5726,7 +5728,7 @@ function* choose_tip_container_menu() {
                                                 NHC.BOULDER))
                                         ? NHC.GLYPH_OBJ_PILETOP_OFF
                                         : NHC.GLYPH_OBJ_OFF)) | 0))
-                                : (((cptr.ldI16o((otmp), $obj_otyp) +
+                                : (((glyph_otyp(cptr.ldI16o((otmp), $obj_otyp)) +
                                     ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,
@@ -6323,7 +6325,7 @@ function* tipcontainer_gettarget(box, cancelled, only_count_targets) {
                                 ((!(yield* Y.icall((rn2_on_display_rng)(2))))
                                     ? NHC.GLYPH_MON_MALE_OFF
                                     : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                            : ((cptr.ldI32o((otmp), $obj_corpsenm) +
+                            : ((glyph_pm(cptr.ldI32o((otmp), $obj_corpsenm)) +
                                 (((cptr.ld1so((otmp), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                     NHM.CORPSTAT_FEMALE)
                                     ? ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
@@ -6390,7 +6392,7 @@ function* tipcontainer_gettarget(box, cancelled, only_count_targets) {
                                 : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                     NHC.GLYPH_OBJ_OFF) | 0))
                             : ((cptr.ldI16o((otmp), $obj_otyp) == NHC.CORPSE)
-                                ? (((cptr.ldI32o((otmp), $obj_corpsenm) +
+                                ? (((glyph_pm(cptr.ldI32o((otmp), $obj_corpsenm)) +
                                     ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,
@@ -6445,7 +6447,7 @@ function* tipcontainer_gettarget(box, cancelled, only_count_targets) {
                                                     NHC.BOULDER))
                                             ? NHC.GLYPH_OBJ_PILETOP_OFF
                                             : NHC.GLYPH_OBJ_OFF)) | 0))
-                                    : (((cptr.ldI16o((otmp), $obj_otyp) +
+                                    : (((glyph_otyp(cptr.ldI16o((otmp), $obj_otyp)) +
                                         ((cptr.ld1so((otmp), $obj_where) == NHM.OBJ_FLOOR &&
                                             ((cptr.stPtro(
                                                 go,

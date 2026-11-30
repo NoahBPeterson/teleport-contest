@@ -6,7 +6,9 @@
 // Load segments resume their record (phase2/example/<record>) through
 // importLivesnap. Every segment up to --segment N runs, so the reference
 // cursor stays aligned, but only segment N (0-based) is scored and shown.
-// --show K prints the first K differing screens side by side.
+// --show K prints the first K differing screens side by side; --keys K plays
+// only K keys of the scored segment; --rng-obs K lists one observation's PRNG
+// calls beside the reference's.
 
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -17,6 +19,8 @@ const casePath = args.find((a, i) => !a.startsWith('--') && !(args[i - 1] || '')
 const opt = (name, d) => { const i = args.indexOf(name); return i >= 0 ? Number(args[i + 1]) : d; };
 const onlySeg = opt('--segment', -1);
 const show = opt('--show', 1);
+const rngObs = opt('--rng-obs', -1);   // print our and the reference PRNG calls of this observation
+const keyLimit = opt('--keys', Infinity); // play only this many keys of the scored segment
 
 const kase = JSON.parse(await readFile(casePath, 'utf8'));
 const ref = kase.reference;
@@ -66,7 +70,7 @@ for (const [segIdx, seg] of kase.segments.entries()) {
     const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k), key: (i) => [...store.keys()][i] ?? null, get length() { return store.size; } };
     const { session, observation } = record ? await importLivesnap(record, cfg, { storage }) : await createSession(cfg, { storage });
     const observations = [observation];
-    for (const k of seg.keys) observations.push(await session.step(k));
+    for (const k of seg.keys.slice(0, scored ? keyLimit : undefined)) observations.push(await session.step(k));
     await session.close();
     for (const [oi, obs] of observations.entries()) {
         for (const scr of [...obs.animationFrames, obs.screen]) {
@@ -79,6 +83,10 @@ for (const [segIdx, seg] of kase.segments.entries()) {
                 console.log(`\n--- seg ${segIdx} obs ${oi} (key ${JSON.stringify(seg.keys[oi - 1])}) phase=${obs.phase} turn=${obs.turn}: rows ${d.rows.join(',')}${d.cur ? ` cursor ours=${JSON.stringify(scr.cursor)} want=${JSON.stringify(want.cursor)}` : ''}`);
                 for (const r of d.rows.slice(0, 6)) console.log(`  ours ${String(r).padStart(2)}|${rowText(scr.cells[r])}\n  want ${String(r).padStart(2)}|${rowText(want.cells[r])}`);
             }
+        }
+        if (scored && oi === rngObs) {
+            console.log(`\n--- rng of seg ${segIdx} obs ${oi}: ours | want (from call ${ri})`);
+            for (let k = 0; k < obs.rng.length + 10; k++) console.log(`  ${String(k).padStart(4)} ${(obs.rng[k] ?? '').padEnd(24)} ${ref.rng[ri + k] ?? ''}`);
         }
         for (const call of obs.rng) {
             if (!scored) { ri++; continue; }

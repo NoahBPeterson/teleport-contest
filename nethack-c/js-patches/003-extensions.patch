@@ -8,6 +8,148 @@
  
  #define TELL 1
  #define NOTELL 0
+--- a/include/objclass.h
++++ b/include/objclass.h
+@@ -69,6 +69,9 @@
+     Bitfield(oc_spare1, 6);         /* padding to align oc_dir + oc_material;
+                                      * can be cannibalized for other use;
+                                      * aka 6 free bits */
++/* Phase II: nonzero for an extension module type made like a large box or
++   chest, which Is_box() and Is_container() accept (js/phase2/ext/content.mjs) */
++#define oc_extbox oc_spare1
+ 
+     Bitfield(oc_dir, 3);
+     /* oc_dir: zap style for wands and spells */
+@@ -184,8 +187,11 @@
+     MAXSPELL       = (LAST_SPELL - FIRST_SPELL + 1),
+ };
+ 
+-extern NEARDATA struct objclass objects[NUM_OBJECTS + 1];
+-extern NEARDATA struct objdescr obj_descr[NUM_OBJECTS + 1];
++/* Phase II: spare rows after the terminator for extension module object
++   types, which are numbered from NUM_OBJECTS (js/phase2/ext/content.mjs) */
++#define EXT_MAX_OBJ 32
++extern NEARDATA struct objclass objects[NUM_OBJECTS + 1 + EXT_MAX_OBJ];
++extern NEARDATA struct objdescr obj_descr[NUM_OBJECTS + 1 + EXT_MAX_OBJ];
+ 
+ #define OBJ_NAME(obj) (obj_descr[(obj).oc_name_idx].oc_name)
+ #define OBJ_DESCR(obj) (obj_descr[(obj).oc_descr_idx].oc_descr)
+--- a/include/permonst.h
++++ b/include/permonst.h
+@@ -79,7 +79,10 @@
+ 
+ #define NORMAL_SPEED 12
+ 
+-extern NEARDATA struct permonst mons[NUMMONS + 1]; /* the master list of
+-                                                    * monster types */
++/* Phase II: spare rows for extension module monster types, numbered from
++   NUMMONS (js/phase2/ext/content.mjs) */
++#define EXT_MAX_PM 32
++extern NEARDATA struct permonst mons[NUMMONS + 1 + EXT_MAX_PM]; /* the master
++                                                    * list of monster types */
+ 
+ #endif /* PERMONST_H */
+--- a/include/decl.h
++++ b/include/decl.h
+@@ -1175,7 +1175,7 @@
+     mapseen *mapseenchn; /*DUNGEON_OVERVIEW*/
+     /* decl.c */
+     long moves; /* turn counter */
+-    struct mvitals mvitals[NUMMONS];
++    struct mvitals mvitals[NUMMONS + EXT_MAX_PM]; /* + module monsters */
+ };
+ 
+ struct instance_globals_saved_n {
+--- a/include/display.h
++++ b/include/display.h
+@@ -194,7 +194,7 @@
+  * given. Use the given rng to handle hallucination.
+  */
+ #define what_obj(obj, rng) (Hallucination ? random_object(rng) : obj)
+-#define what_mon(mon, rng) (Hallucination ? random_monster(rng) : mon)
++#define what_mon(mon, rng) (Hallucination ? random_monster(rng) : glyph_pm(mon))
+ 
+ /*
+  * newsym_rn2
+@@ -935,13 +935,13 @@
+          ? (random_monster(rng) + GLYPH_BODY_OFF)       \
+          : (go.otg_temp + GLYPH_OBJ_OFF))
+ #define corpse_to_glyph(obj) \
+-    ((int) ((obj)->corpsenm                             \
++    ((int) (glyph_pm((obj)->corpsenm)                   \
+           + (obj_is_piletop(obj) ? GLYPH_BODY_PILETOP_OFF : GLYPH_BODY_OFF)))
+ #define generic_obj_to_glyph(obj) \
+     ((int) ((obj)->oclass                               \
+             + (obj_is_piletop(obj) ? GLYPH_OBJ_PILETOP_OFF : GLYPH_OBJ_OFF)))
+ #define normal_obj_to_glyph(obj) \
+-    ((int) ((obj)->otyp                                 \
++    ((int) (glyph_otyp((obj)->otyp)                     \
+             + (obj_is_piletop(obj) ? GLYPH_OBJ_PILETOP_OFF : GLYPH_OBJ_OFF)))
+ 
+ /* MRKR: Statues now have glyphs corresponding to the monster they    */
+@@ -951,7 +951,7 @@
+     ((Hallucination)                                                \
+      ? ((random_monster(rng))                                       \
+         + ((!(rng)(2)) ? GLYPH_MON_MALE_OFF : GLYPH_MON_FEM_OFF))   \
+-     : ((int) (obj)->corpsenm                                       \
++     : ((int) glyph_pm((obj)->corpsenm)                             \
+         + ((((obj)->spe & CORPSTAT_GENDER) == CORPSTAT_FEMALE)      \
+            ? (obj_is_piletop(obj)                                   \
+               ? GLYPH_STATUE_FEM_PILETOP_OFF                        \
+--- a/include/obj.h
++++ b/include/obj.h
+@@ -334,8 +334,11 @@
+ #define Has_contents(o)                                \
+     (/* (Is_container(o) || (o)->otyp == STATUE) && */ \
+      (o)->cobj != (struct obj *) 0)
+-#define Is_container(o) ((o)->otyp >= LARGE_BOX && (o)->otyp <= BAG_OF_TRICKS)
+-#define Is_box(o) ((o)->otyp == LARGE_BOX || (o)->otyp == CHEST)
++/* (oc_extbox: an extension module type made like a large box or chest) */
++#define Is_container(o) ((o)->otyp >= LARGE_BOX && (o)->otyp <= BAG_OF_TRICKS \
++                         || objects[(o)->otyp].oc_extbox)
++#define Is_box(o) ((o)->otyp == LARGE_BOX || (o)->otyp == CHEST \
++                   || objects[(o)->otyp].oc_extbox)
+ #define Is_mbag(o) ((o)->otyp == BAG_OF_HOLDING || (o)->otyp == BAG_OF_TRICKS)
+ #define SchroedingersBox(o) ((o)->otyp == LARGE_BOX && (o)->spe == 1)
+ /* usually waterproof; random chance to be subjected to leakage if cursed;
+--- a/src/objects.c
++++ b/src/objects.c
+@@ -25,14 +25,14 @@
+ 
+ void objects_globals_init(void); /* in hack.h but we're using config.h */
+ 
+-struct objdescr obj_descr[SIZE(obj_descr_init)];
+-struct objclass objects[SIZE(obj_init)];
++struct objdescr obj_descr[SIZE(obj_descr_init) + EXT_MAX_OBJ];
++struct objclass objects[SIZE(obj_init) + EXT_MAX_OBJ];
+ 
+ void
+ objects_globals_init(void)
+ {
+-    memcpy(obj_descr, obj_descr_init, sizeof(obj_descr));
+-    memcpy(objects, obj_init, sizeof(objects));
++    memcpy(obj_descr, obj_descr_init, sizeof obj_descr_init);
++    memcpy(objects, obj_init, sizeof obj_init);
+ }
+ 
+ /*objects.c*/
+--- a/src/monst.c
++++ b/src/monst.c
+@@ -66,12 +66,12 @@
+ 
+ void monst_globals_init(void); /* in hack.h but we're using config.h */
+ 
+-struct permonst mons[SIZE(mons_init)];
++struct permonst mons[SIZE(mons_init) + EXT_MAX_PM];
+ 
+ void
+ monst_globals_init(void)
+ {
+-    memcpy(mons, mons_init, sizeof mons);
++    memcpy(mons, mons_init, sizeof mons_init); /* module rows stay */
+     return;
+ }
+ 
 --- a/src/role.c
 +++ b/src/role.c
 @@ -2266,6 +2266,13 @@
@@ -129,9 +271,88 @@
      }
  
   give_up:
+--- a/src/mondata.c
++++ b/src/mondata.c
+@@ -1035,7 +1035,7 @@
+         }
+     }
+ 
+-    for (len = 0, i = LOW_PM; i < NUMMONS; i++) {
++    for (len = 0, i = LOW_PM; i < EXT_NUMMONS; i++) {
+       for (mgend = MALE; mgend < NUM_MGENDERS; mgend++) {
+         size_t m_i_len;
+ 
+--- a/src/sp_lev.c
++++ b/src/sp_lev.c
+@@ -3168,7 +3168,7 @@
+     int i, mgend = NEUTRAL;
+ 
+     i = name_to_monplus(s, (const char **) 0, &mgend);
+-    if (i >= LOW_PM && i < NUMMONS) {
++    if (i >= LOW_PM && i < EXT_NUMMONS) {
+         if (is_male(&mons[i]) || is_female(&mons[i]))
+             mgend = is_female(&mons[i]) ? FEMALE : MALE;
+         else
+@@ -3524,7 +3524,7 @@
+         }
+ 
+         /* find by object name */
+-        for (i = 0; i < NUM_OBJECTS; i++) {
++        for (i = 0; i < EXT_NUM_OBJECTS; i++) {
+             objname = OBJ_NAME(objects[i]);
+             if ((!class || class == objects[i].oc_class)
+                 && objname && !strcmpi(s, objname))
+--- a/src/display.c
++++ b/src/display.c
+@@ -2693,8 +2693,25 @@
+     }
+     glyphinfo->ttychar = gs.showsyms[glyphinfo->gm.sym.symidx];
+     glyphinfo->glyph = glyph;
++    /* Phase II: a module's map description drawn over the background */
++    (void) ext_ask(EXT_MAP_GLYPH, x, y, (genericptr_t) glyphinfo);
+ }
+ 
++/* Phase II: the type whose glyph draws monster type mndx (extmod.h) */
++int
++glyph_pm(int mndx)
++{
++    return mndx < NUMMONS ? mndx : ext_ask(EXT_LIKE_PM, mndx, 0, (genericptr_t) 0);
++}
++
++/* Phase II: the type whose glyph draws object type otyp (extmod.h) */
++int
++glyph_otyp(int otyp)
++{
++    return otyp < NUM_OBJECTS ? otyp
++                              : ext_ask(EXT_LIKE_OTYP, otyp, 0, (genericptr_t) 0);
++}
++
+ /*
+  *  This must be the same order as used for buzz() in zap.c.
+  *  The zap_color_ and altar_color_ enums are in decl.h.
+--- a/src/pager.c
++++ b/src/pager.c
+@@ -739,6 +739,7 @@
+         int amsk;
+         aligntyp algn;
+         short symidx = glyph_to_cmap(glyph);
++        const char *ext;
+ 
+         switch (symidx) {
+         case S_altar:
+@@ -795,6 +796,9 @@
+             Strcpy(buf, defsyms[symidx].explanation);
+             break;
+         }
++        /* Phase II: a module's map description names the square */
++        if ((ext = ext_text(EXT_MAP_TEXT, x * 256 + y, (const char *) 0)))
++            Strcpy(buf, ext);
+     } else { /* not mon, obj, trap, or cmap */
+         Strcpy(buf, "unexplored area");
+     }
 --- a/include/extmod.h
 +++ b/include/extmod.h
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,63 @@
 +/* NetHack 5.0	extmod.h */
 +/* Phase II JavaScript extension host (phase2/extensions/API.md).
 + *
@@ -164,9 +385,27 @@
 +                        * module level, 1 = built, 2 = the builder failed */
 +};
 +
++enum ext_query {
++    EXT_NOBJ = 1,  /* how many object types the modules add */
++    EXT_NMONS,     /* how many monster types the modules add */
++    EXT_LIKE_OTYP, /* a module object type's `like` type (its glyph) */
++    EXT_LIKE_PM,   /* a module monster type's `like` type (its glyph) */
++    EXT_MAP_GLYPH  /* map_glyphinfo(a, b, p): draw a map description */
++};
++
++/* Table bounds of the name searches, which reach module types; random
++   generation, shuffles and genocide stay at NUM_OBJECTS and NUMMONS */
++#define EXT_NUM_OBJECTS (NUM_OBJECTS + ext_ask(EXT_NOBJ, 0, 0, (genericptr_t) 0))
++#define EXT_NUMMONS (NUMMONS + ext_ask(EXT_NMONS, 0, 0, (genericptr_t) 0))
++/* display.c: the type whose glyph draws a monster or object type (a module
++   type has no glyph of its own: it is drawn as its `like` type) */
++extern int glyph_pm(int);
++extern int glyph_otyp(int);
++
 +enum ext_text_id {
 +    EXT_VERSION_LINE = 1, /* "Extensions: Quendor 5" under the #version banner */
-+    EXT_LEVEL_NAME        /* a module level's displayName, given its id (s) */
++    EXT_LEVEL_NAME,       /* a module level's displayName, given its id (s) */
++    EXT_MAP_TEXT          /* farlook: the map description at a = x * 256 + y */
 +};
 +
 +extern int ext_hook(int ev, int a, int b, genericptr_t p, const char *s);

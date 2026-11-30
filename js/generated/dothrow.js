@@ -70,7 +70,7 @@ import { in_out_region, m_in_out_region } from './region.js';
 import { closed_door, set_apparxy } from './monmove.js';
 import { minliquid, monnear, seemimic, setmangry, wake_nearto, wakeup } from './mon.js';
 import {
-    canseemon, flush_screen, glyph_at, map_invisible, newsym, sensemon, tmp_at
+    canseemon, flush_screen, glyph_at, glyph_otyp, glyph_pm, map_invisible, newsym, sensemon, tmp_at
 } from './display.js';
 import {
     Monnam, Some_Monnam, a_monnam, hliquid, mon_nam, pmname, rndmonnam, x_monnam
@@ -2307,7 +2307,7 @@ function sho_obj_return_to_u(obj) {
                         ((!(rn2_on_display_rng)(2))
                             ? NHC.GLYPH_MON_MALE_OFF
                             : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                    : ((cptr.ldI32o((obj), $obj_corpsenm) +
+                    : ((glyph_pm(cptr.ldI32o((obj), $obj_corpsenm)) +
                         (((cptr.ld1so((obj), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                             NHM.CORPSTAT_FEMALE)
                             ? ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
@@ -2371,7 +2371,7 @@ function sho_obj_return_to_u(obj) {
                         ? ((((rn2_on_display_rng)(NHC.NUMMONS)) + NHC.GLYPH_BODY_OFF) | 0)
                         : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) + NHC.GLYPH_OBJ_OFF) | 0))
                     : ((cptr.ldI16o((obj), $obj_otyp) == NHC.CORPSE)
-                        ? (((cptr.ldI32o((obj), $obj_corpsenm) +
+                        ? (((glyph_pm(cptr.ldI32o((obj), $obj_corpsenm)) +
                             ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
                                 ((cptr.stPtro(
                                     go,
@@ -2424,7 +2424,7 @@ function sho_obj_return_to_u(obj) {
                                             NHC.BOULDER))
                                     ? NHC.GLYPH_OBJ_PILETOP_OFF
                                     : NHC.GLYPH_OBJ_OFF)) | 0))
-                            : (((cptr.ldI16o((obj), $obj_otyp) +
+                            : (((glyph_otyp(cptr.ldI16o((obj), $obj_otyp)) +
                                 ((cptr.ld1so((obj), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,
@@ -2675,7 +2675,7 @@ export function throwit(obj, wep_mask, twoweap, oldslot) {
                             ((!(rn2_on_display_rng)(2))
                                 ? NHC.GLYPH_MON_MALE_OFF
                                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                        : ((cptr.ldI32o((obj.v), $obj_corpsenm) +
+                        : ((glyph_pm(cptr.ldI32o((obj.v), $obj_corpsenm)) +
                             (((cptr.ld1so((obj.v), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                 NHM.CORPSTAT_FEMALE)
                                 ? ((cptr.ld1so((obj.v), $obj_where) == NHM.OBJ_FLOOR &&
@@ -2740,7 +2740,7 @@ export function throwit(obj, wep_mask, twoweap, oldslot) {
                             : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                 NHC.GLYPH_OBJ_OFF) | 0))
                         : ((cptr.ldI16o((obj.v), $obj_otyp) == NHC.CORPSE)
-                            ? (((cptr.ldI32o((obj.v), $obj_corpsenm) +
+                            ? (((glyph_pm(cptr.ldI32o((obj.v), $obj_corpsenm)) +
                                 ((cptr.ld1so((obj.v), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,
@@ -2794,7 +2794,7 @@ export function throwit(obj, wep_mask, twoweap, oldslot) {
                                                 NHC.BOULDER))
                                         ? NHC.GLYPH_OBJ_PILETOP_OFF
                                         : NHC.GLYPH_OBJ_OFF)) | 0))
-                                : (((cptr.ldI16o((obj.v), $obj_otyp) +
+                                : (((glyph_otyp(cptr.ldI16o((obj.v), $obj_otyp)) +
                                     ((cptr.ld1so((obj.v), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,
@@ -3221,7 +3221,7 @@ export function throwit(obj, wep_mask, twoweap, oldslot) {
                             ((!(rn2_on_display_rng)(2))
                                 ? NHC.GLYPH_MON_MALE_OFF
                                 : NHC.GLYPH_MON_FEM_OFF)) | 0)
-                        : ((cptr.ldI32o((obj.v), $obj_corpsenm) +
+                        : ((glyph_pm(cptr.ldI32o((obj.v), $obj_corpsenm)) +
                             (((cptr.ld1so((obj.v), $obj_spe) & NHM.CORPSTAT_GENDER) ==
                                 NHM.CORPSTAT_FEMALE)
                                 ? ((cptr.ld1so((obj.v), $obj_where) == NHM.OBJ_FLOOR &&
@@ -3286,7 +3286,7 @@ export function throwit(obj, wep_mask, twoweap, oldslot) {
                             : ((cptr.ldI32o(go, $instance_globals_o_otg_temp) +
                                 NHC.GLYPH_OBJ_OFF) | 0))
                         : ((cptr.ldI16o((obj.v), $obj_otyp) == NHC.CORPSE)
-                            ? (((cptr.ldI32o((obj.v), $obj_corpsenm) +
+                            ? (((glyph_pm(cptr.ldI32o((obj.v), $obj_corpsenm)) +
                                 ((cptr.ld1so((obj.v), $obj_where) == NHM.OBJ_FLOOR &&
                                     ((cptr.stPtro(
                                         go,
@@ -3340,7 +3340,7 @@ export function throwit(obj, wep_mask, twoweap, oldslot) {
                                                 NHC.BOULDER))
                                         ? NHC.GLYPH_OBJ_PILETOP_OFF
                                         : NHC.GLYPH_OBJ_OFF)) | 0))
-                                : (((cptr.ldI16o((obj.v), $obj_otyp) +
+                                : (((glyph_otyp(cptr.ldI16o((obj.v), $obj_otyp)) +
                                     ((cptr.ld1so((obj.v), $obj_where) == NHM.OBJ_FLOOR &&
                                         ((cptr.stPtro(
                                             go,

@@ -44,8 +44,8 @@ import {
     urgent_pline, verbalize
 } from './pline.js';
 import {
-    canseemon, glyph_at, is_safemon, map_invisible, map_location, newsym, sensemon, shieldeff,
-    tmp_at, tp_sensemon, unmap_invisible
+    canseemon, glyph_at, glyph_pm, is_safemon, map_invisible, map_location, newsym, sensemon,
+    shieldeff, tmp_at, tp_sensemon, unmap_invisible
 } from './display.js';
 import {
     Adjmonnam, Mgender, Monnam, Some_Monnam, a_monnam, hcolor, hliquid, l_monnam, mon_nam,
@@ -7176,10 +7176,10 @@ function* start_engulf(mdef) {
             -5,
             i16((((Hallucination()
                 ? ((yield* Y.icall((rn2_on_display_rng)(NHC.NUMMONS))))
-                : (cptr.ldI32o(
+                : glyph_pm((cptr.ldI32o(
                     (cptr.ldPtro((cptr.add(gy, $instance_globals_y_youmonst)), $monst_data)),
                     $permonst_pmidx
-                ))) +
+                )))) +
                 (((cptr.ldBits(
                     cptr.add((cptr.add(gy, $instance_globals_y_youmonst)), $monst_female),
                     0,
