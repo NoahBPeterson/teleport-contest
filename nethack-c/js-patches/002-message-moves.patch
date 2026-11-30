@@ -1,0 +1,76 @@
+--- a/win/tty/topl.c	2026-11-30 15:04:11
++++ b/win/tty/topl.c	2026-11-30 15:04:11
+@@ -166,6 +166,12 @@
+ }
+ 
+ /* used by update_topl(); also by tty_putstr() */
++/* Phase II Livesnap (FIELDS.md MessageEntry.move): the move on which
++   update_topl() started the current top line, -1 for a line a prompt or
++   putmsghistory() placed; msg_moves[] keeps it for each message-history slot */
++long toplines_move = -1;
++long *msg_moves = 0;
++
+ void
+ remember_topl(void)
+ {
+@@ -184,6 +190,9 @@
+         cw->datlen[idx] = (short) len;
+     }
+     Strcpy(cw->data[idx], gt.toplines);
++    if (!msg_moves)
++        msg_moves = (long *) alloc(cw->rows * sizeof (long));
++    msg_moves[idx] = toplines_move;
+     if (!program_state.in_checkpoint) {
+         *gt.toplines = '\0';
+         cw->maxcol = cw->maxrow = (idx + 1) % cw->rows;
+@@ -283,6 +292,7 @@
+     remember_topl();
+     (void) strncpy(gt.toplines, bp, TBUFSZ);
+     gt.toplines[TBUFSZ - 1] = 0;
++    toplines_move = svm.moves;
+ 
+     for (tl = gt.toplines; n0 >= CO; ) {
+         otl = tl;
+@@ -551,6 +561,7 @@
+         (void) key2txt(q, rtmp);
+     /* addtopl(rtmp); -- rewrite gt.toplines instead */
+     Sprintf(gt.toplines, "%s%s", prompt, rtmp);
++    toplines_move = -1;
+ #ifdef DUMPLOG_CORE
+     dumplogmsg(gt.toplines);
+ #endif
+@@ -718,6 +729,7 @@
+         /* move most recent message to history, make this become most recent */
+         remember_topl();
+         Strcpy(gt.toplines, msg);
++        toplines_move = -1;
+ #ifdef DUMPLOG_CORE
+         dumplogmsg(gt.toplines);
+ #endif
+@@ -729,6 +741,7 @@
+         for (idx = 0; snapshot_mesgs[idx]; ++idx) {
+             remember_topl();
+             Strcpy(gt.toplines, snapshot_mesgs[idx]);
++            toplines_move = -1;
+ #ifdef DUMPLOG_CORE
+             dumplogmsg(gt.toplines);
+ #endif
+--- a/win/tty/getline.c	2026-11-30 15:04:11
++++ b/win/tty/getline.c	2026-11-30 15:04:11
+@@ -5,6 +5,8 @@
+ 
+ #include "hack.h"
+ 
++extern long toplines_move; /* topl.c */
++
+ #ifdef TTY_GRAPHICS
+ 
+ #if !defined(MAC68K)
+@@ -79,6 +81,7 @@
+     for (;;) {
+         (void) fflush(stdout);
+         Strcat(strcat(strcpy(gt.toplines, query), " "), obufp);
++        toplines_move = -1; /* topl.c: a prompt's line has no move */
+         term_curs_set(1);
+         c = pgetchar();
+         term_curs_set(0);

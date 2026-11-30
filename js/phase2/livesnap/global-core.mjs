@@ -16,7 +16,7 @@ import { objectKey } from './objects.mjs';
 import { currentLedger } from './level.mjs';
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['dungeon', 'cmd', 'botl', 'role', 'wintty'];
+export const C_MODULES = ['dungeon', 'cmd', 'botl', 'role', 'wintty', 'topl'];
 
 /** A struct field's byte offset; nhfield.js leaves out fields at offset 0. */
 const at = (cs, name) => cs.FLD[name] ?? 0;
@@ -524,13 +524,18 @@ export function historyState({ cs }) {
     const next = Number(cs.i64(win, F.WinDesc_maxrow));
     const data = cs.ptr(win, F.WinDesc_data);
     const slot = (i) => cs.strField(data, 8 * ((next + i) % rows)) || '';
+    // MessageEntry.move: the move update_topl() started the line on, kept by
+    // our topl.c patch (js-patches/002) in toplines_move and, per history slot, msg_moves[]
+    const { topl } = cs.c;
+    const entry = (text, move) => (move >= 0 ? { text, move: String(move) } : { text });
+    const slotMove = (i) => (topl.msg_moves ? cs.i64(topl.msg_moves, 8 * ((next + i) % rows)) : -1n);
     const messages = [];
-    for (let i = 0; i < rows; i++) if (slot(i)) messages.push({ text: slot(i) });
+    for (let i = 0; i < rows; i++) if (slot(i)) messages.push(entry(slot(i), slotMove(i)));
     const toplines = cs.cstr(decl.gt, F.instance_globals_t_toplines);
     const lastMsg = cs.i32(decl.iflags, F.instance_flags_last_msg);
     return {
         messages,
-        pendingMessage: toplines ? { text: toplines } : null,
+        pendingMessage: toplines ? entry(toplines, topl.toplines_move.v) : null, // an extern C long: a box
         messageRecallOffset: (next - Number(cs.i64(win, F.WinDesc_maxcol)) + rows) % rows,
         oldestAtNextWrite: !!slot(0),
         repeatSuppressionMessage: cs.cstr(decl.gp, F.instance_globals_p_prevmsg),
