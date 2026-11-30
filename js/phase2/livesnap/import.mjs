@@ -84,6 +84,15 @@ export function bootRc(record) {
     return `${rc}\nOPTIONS=${opts.join(',')}\n`;
 }
 
+/** The rc's `legacy` option: the last `legacy` / `!legacy` given, on by default. */
+function rcLegacy(rc) {
+    let on = true;
+    for (const m of rc.matchAll(/^\s*OPTIONS\s*[=:](.*)$/gim)) {
+        for (const o of m[1].split(',')) if (/^\s*!?legacy\s*$/i.test(o)) on = !o.trim().startsWith('!');
+    }
+    return on;
+}
+
 /**
  * Overwrite the booted game's state from the record (steps 2-8 above).
  * @param {import('../session.mjs').GameSession} session  booted, at its first command prompt
@@ -99,6 +108,9 @@ export async function restoreRecord(session, record) {
     const levelIds = record.game.manifest.levels.map((l) => l.levelId);
 
     core.restoreCore(ctx);
+    // The record does not carry `legacy`: it is the rc's (FIELDS.md 4.6), which
+    // the boot overrode to skip the legacy text.
+    cs.setI8(cs.decl.flags, cs.FLD.flag_legacy, rcLegacy(record.config.nethackrc) ? 1 : 0);
     dungeon.restoreDungeon(ctx);
     entities.createEntities(ctx);
     for (const id of levelIds) {

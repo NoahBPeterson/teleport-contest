@@ -9,7 +9,7 @@ import * as level from './level.mjs';
 import { monsterKey } from './monsters.mjs';
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['wintty', 'display', 'botl', 'topl', 'termcap'];
+export const C_MODULES = ['wintty', 'display', 'botl', 'topl', 'termcap', 'hack'];
 
 /** ttyDisplay->toplin TOPLINE_EMPTY / TOPLINE_NEED_MORE (wintty.h). */
 const TOPLINE_EMPTY = 0, TOPLINE_NEED_MORE = 1, TOPLINE_NON_EMPTY = 2;
@@ -91,6 +91,9 @@ export async function restorePresentation({ cs, parts: { presentation: p } }) {
     const messages = cs.ptr(wintty.wins, 8 * cs.decl.WIN_MESSAGE.v);
     // An empty message window first: with a --More-- pending, docrt()'s cls() would wait for a key.
     cs.setI32(wintty.ttyDisplay, FLD.DisplayDesc_toplin, TOPLINE_EMPTY);
+    // The status fields the restored flags enable (time, terrain, ...), and the terrain under the hero
+    cs.run(cs.c.botl.status_initialize(1));
+    cs.c.hack.classify_terrain();
     cs.run(display.docrt());
 
     // timebot() with moves set to the time the status line showed

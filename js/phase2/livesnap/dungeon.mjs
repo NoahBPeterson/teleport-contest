@@ -254,8 +254,14 @@ export function knowledgeState({ cs }) {
  * unchanged at a command boundary.
  */
 function artifactTables(cs) {
-    const live = [];
-    cs.c.artifact.__resetState((saved) => (live.push(saved.v), saved.v));
+    const live = [], keep = (saved) => (live.push(saved.v), saved.v), artifact = cs.c.artifact;
+    try {
+        artifact.__resetState(keep);
+    } catch {
+        // A game graph that is never reset has no snapshot: take one of the live bindings first.
+        artifact.__captureState((v) => ({ v }));
+        artifact.__resetState(keep);
+    }
     return { artiexist: live[1], artidisco: live[2] };
 }
 
