@@ -311,7 +311,8 @@ export function heroRecord(ctx) {
 
 // ---- import (import.mjs) -------------------------------------------------------
 
-/** Restore the hero from ctx.parts.global.hero (objects already exist in ctx.refs). */
+/** Restore the hero from ctx.parts.global.hero (objects already exist in ctx.refs). A canonical
+ *  record leaves out every schema default (false, null, [], {}), so absent fields read as those. */
 export function restoreHero(ctx) {
     const { cs, refs } = ctx;
     const { decl, FLD, NHC } = cs;
@@ -329,7 +330,7 @@ export function restoreHero(ctx) {
     const species = (key) => (key == null ? NHC.NON_PM : indexOfKey(NHC.NUMMONS, (pm) => monsterKey(cs, pm), key));
     const otyp = (key) => indexOfKey(NHC.NUM_OBJECTS, (o) => objectKey(cs, o), key);
 
-    for (const field of heroFields(FLD)) writeField(cs, u, field, getPath(hero, field[0]));
+    for (const field of heroFields(FLD)) writeField(cs, u, field, getPath(hero, field[0]) ?? 0);
 
     setXY(0, hero.position);
     setXY(FLD.you_ux0, hero.previousPosition);
@@ -370,12 +371,12 @@ export function restoreHero(ctx) {
     cs.setI8(u, FLD.you_ualignbase + 1, alignmentValue(hero.alignment.baseOriginal));
     cs.setI8(u, FLD.you_ualignbase, alignmentValue(hero.alignment.baseCurrent));
     set32(FLD.you_utraptype, TRAP_KINDS.indexOf(hero.trap.kind));
-    const sick = hero.sicknessKinds;
+    const sick = hero.sicknessKinds ?? [];
     cs.setI8(u, FLD.you_usick_type, sick.includes('food poisoning') | (sick.includes('illness') << 1));
     set32(FLD.you_ugrave_arise, species(hero.graveAriseSpecies));
     set32(FLD.you_ulycn, species(hero.lycanthropeSpecies));
     for (const [name, c] of Object.entries(ROOM_LISTS)) {
-        const rooms = hero.rooms[name];
+        const rooms = hero.rooms[name] ?? [];
         for (let i = 0; i < 5; i++) cs.setI8(u, FLD[`you_${c}`] + i, i < rooms.length ? Number(rooms[i].split(':')[1]) + 3 : 0);
     }
 
@@ -396,18 +397,19 @@ export function restoreHero(ctx) {
     set32(FLD.you_bglyph, glyphValue(pun.ballUnderlyingGlyph));
     set32(FLD.you_cglyph, glyphValue(pun.chainUnderlyingGlyph));
     // BCPOS_DIFFER 0, BCPOS_CHAIN 1 (chain on top), BCPOS_BALL 2 (ball on top)
-    set32(FLD.you_bc_order, pun.displayOrder.length && (pun.displayOrder[1] === 'chain' ? 1 : 2));
+    const order = pun.displayOrder ?? [];
+    set32(FLD.you_bc_order, order.length && (order[1] === 'chain' ? 1 : 2));
 
     // worn-object pointers; each object's owornmask comes from its own record (objects.mjs)
     for (const [slot, c] of Object.entries(EQUIPMENT)) decl[c].v = target(refs.objects, hero.equipment[slot]);
-    cs.setI8(decl.gu, FLD.instance_globals_u_unweapon, +hero.equipment.showBashingReminder);
+    cs.setI8(decl.gu, FLD.instance_globals_u_unweapon, +!!hero.equipment.showBashingReminder);
 
     // (the invent chain itself is linked in Hero.inventory order by entities.placeGlobalEntities)
 
     // skills: u.skill_record and u.weapon_skills
     const skillIndex = (key) => indexOfKey(NHC.P_NUM_SKILLS, (i) => skillKey(cs, i), key);
     for (let i = 0; i < (FLD.you_weapon_skills - FLD.you_skill_record) / 2; i++) { // P_SKILL_LIMIT entries
-        const key = hero.skills.advancementHistory[i];
+        const key = hero.skills.advancementHistory?.[i];
         cs.setI16(u, FLD.you_skill_record + 2 * i, key ? skillIndex(key) : 0);
     }
     for (const [key, s] of Object.entries(hero.skills.skills)) {
@@ -426,7 +428,7 @@ export function restoreHero(ctx) {
     }
     // u.uachieved[]: achievement numbers in order, ranks negated for female, then zeros
     for (let i = 0; i < NHC.N_ACH; i++) {
-        const a = hero.achievements[i];
+        const a = hero.achievements?.[i];
         const n = a && indexOfKey(32, (k) => achievement(k).achievement, a.achievement);
         cs.setI8(u, FLD.you_uachieved + i, a ? (a.gender === 'female' ? -n : n) : 0);
     }
