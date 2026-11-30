@@ -9,11 +9,11 @@
 // owning container, monster or shopkeeper are written as same-document refs
 // (`#/entities/...`); a leash's leashed monster is always on the current level.
 
-import { monsterKey, monsterRecord } from './monsters.mjs';
+import { monsterKey, monsterRecord, restoreMonster } from './monsters.mjs';
 import { currentLedger } from './level.mjs';
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['artifact', 'read'];
+export const C_MODULES = ['artifact', 'read', 'mkobj', 'do_name'];
 
 /** "object:<o_id>" */
 export function objectId(cs, obj) { return `object:${cs.u32(obj, cs.FLD.obj_o_id)}`; }
@@ -308,5 +308,182 @@ function typeState(ctx, obj, otyp, cn, unmodeled) {
 
 // ---- import (import.mjs) -------------------------------------------------------
 
-/** Fill a created struct obj from its Object record (references through ctx.refs). */
-export function restoreObject(ctx, obj, record) {}
+/** Record key -> C index tables, built once per CState by reversing a key function. */
+const keyTables = new WeakMap();
+function reverseKey(cs, enumName, count, keyOf) {
+    let tables = keyTables.get(cs);
+    if (!tables) keyTables.set(cs, (tables = {}));
+    tables[enumName] ??= new Map(Array.from({ length: count }, (_, i) => [keyOf(i), i]));
+    return tables[enumName];
+}
+
+/** The object type (otyp) of an enum `object` / `objectAppearance` key: objectKey reversed. */
+export function objectType(cs, key) {
+    return reverseKey(cs, 'object', cs.NHC.NUM_OBJECTS, (i) => objectKey(cs, i)).get(key);
+}
+
+/** The monster index of an enum `monster` key, or NON_PM for null: monsterKey reversed. */
+const speciesIndex = (cs, key) => (key == null ? cs.NHC.NON_PM
+    : reverseKey(cs, 'monster', cs.NHC.NUMMONS, (i) => monsterKey(cs, i)).get(key));
+
+/** The number of an entity id or $ref: "object:19", "#/entities/monsters/monster:58" -> 19, 58. */
+const idNumber = (id) => Number(id.split(':').pop());
+
+/**
+ * Fill a struct obj that entities.mjs created (zeroed, no oextra) from its
+ * Object record, which may have its schema defaults elided. Sets every
+ * member the record determines, including where, ox/oy, the owner pointer
+ * (ocontainer / ocarry) of a contained or carried object and the migration
+ * fields; the list links (nobj, nexthere, cobj) are left to entities.mjs.
+ * `timed` is set to timersAttached, so the timer restorer must not count its
+ * timers onto the object again; lamplit is set, the light source itself is
+ * entities.mjs's. nomerge stays 0 (an achievement prize's is derived
+ * elsewhere). Draws no random numbers.
+ */
+export function restoreObject(ctx, obj, r) {
+    const { cs, refs } = ctx;
+    const F = cs.FLD;
+    const otyp = objectType(cs, r.type);
+    const oclass = cs.i8(cs.objclass(otyp), F.objclass_oc_class);
+    const cond = r.condition;
+    const unmodeled = r.unmodeledState ?? {};
+    const place = r.placement;
+
+    cs.setI32(obj, F.obj_o_id, idNumber(r.id));
+    cs.setI16(obj, F.obj_otyp, otyp);
+    cs.setI8(obj, F.obj_oclass, oclass);
+    cs.setI64(obj, F.obj_quan, r.quantity);
+    cs.setI32(obj, F.obj_owt, r.weight);
+    cs.setI8(obj, F.obj_invlet, r.inventoryLetter.charCodeAt(0) || 0);
+    cs.setI8(obj, F.obj_oartifact, r.artifact ? artifactIndex(cs, r.artifact) : 0);
+    cs.setI64(obj, F.obj_age, r.age);
+    cs.setI64(obj, F.obj_owornmask, r.wornMask);
+    cs.setI32(obj, F.obj_oeaten, r.nutritionRemaining);
+    cs.setI16(obj, F.obj_timed, r.timersAttached);
+
+    // the bitfields of struct obj (obj.h), byte by byte from the lowest bit
+    const unmodeledBit = (name, modeled) => b(modeled || unmodeled[name]);
+    cs.setI8(obj, F.obj_cursed, b(r.cursed) | b(r.blessed) << 1 | b(r.unpaid) << 2 | b(r.noCharge) << 3
+        | cond.rechargeCount << 4 | b(r.lit) << 7);
+    cs.setI8(obj, F.obj_known, b(r.knownExact) | b(r.knownDescription) << 1 | b(r.knownBuc) << 2
+        | b(r.knownErosionProof) << 3 | b(r.knownContents) << 4 | b(r.knownLock) << 5 | b(r.knownTrap) << 6);
+    cs.setI8(obj, F.obj_oeroded, cond.primaryDamage | cond.secondaryDamage << 2 | b(cond.damageProof) << 4
+        | unmodeledBit('olocked', cond.locked) << 5 | unmodeledBit('obroken', cond.broken) << 6
+        | unmodeledBit('otrapped', cond.hazardActive) << 7);
+    cs.setI8(obj, F.obj_globby, b(r.globby) | b(r.greased) << 1 | b(unmodeled.bypass) << 3
+        | b(r.pickedUpPreviously) << 4 | b(r.ghostly) << 5);
+    cs.setI8(obj, F.obj_how_lost, Math.max(0, LOSS_REASONS.indexOf(r.lossReason)));
+
+    // spe, corpsenm and usecount: the type-conditioned fields, then what unmodeledState overrides
+    const { spe = 0, corpsenm = defaultCorpsenm(cs, otyp, oclass), usecount = 0 } = typeCells(ctx, obj, otyp, oclass, r);
+    cs.setI8(obj, F.obj_spe, unmodeled.spe ?? spe);
+    cs.setI32(obj, F.obj_corpsenm, unmodeled.corpsenm ?? corpsenm);
+    cs.setI32(obj, F.obj_usecount, unmodeled.usecount ?? usecount);
+    const carrier = r.extensions?.['org.nethack.saddle-carrier-history']?.formerCarrier;
+    if (carrier) cs.setI32(obj, F.obj_corpsenm, idNumber(carrier));
+
+    // placement: where, the location or owner, and a migrating object's destination
+    cs.setI8(obj, F.obj_where, PLACEMENTS.lastIndexOf(place.kind));
+    if (r.position) {
+        cs.setI16(obj, F.obj_ox, r.position[0]);
+        cs.setI16(obj, F.obj_oy, r.position[1]);
+    }
+    if (place.container) cs.setPtr(obj, F.obj_v, refs.objects.get(place.container.$ref.split('/').pop()));
+    if (place.monster) cs.setPtr(obj, F.obj_v, refs.monsters.get(place.monster.$ref.split('/').pop()));
+    if (place.kind === 'migrating') restoreMigration(cs, obj, place);
+
+    // oextra (mkobj.c / do_name.c allocators): oname, omonst, omid
+    const extra = r.extra ?? {};
+    if (extra.givenName != null) {
+        const name = extra.givenName;
+        cs.run(cs.c.do_name.new_oname(obj, name.length + 1));
+        const p = cs.ptr(cs.ptr(obj, F.obj_oextra), 0);
+        for (let i = 0; i <= name.length; i++) cs.setI8(p, i, i < name.length ? name.charCodeAt(i) : 0);
+    }
+    if (extra.attachedMonster) {
+        cs.run(cs.c.mkobj.newomonst(obj));
+        restoreMonster(ctx, cs.ptr(cs.ptr(obj, F.obj_oextra), F.oextra_omonst), extra.attachedMonster);
+    }
+    const omid = extra.billingWeight ?? (extra.associatedIdentity ? idNumber(extra.associatedIdentity) : 0);
+    if (omid) {
+        cs.run(cs.c.mkobj.newomid(obj));
+        cs.setI32(cs.ptr(obj, F.obj_oextra), F.oextra_omid, omid);
+    }
+}
+
+/** artilist[] index of an artifact key: artiname() reversed. */
+function artifactIndex(cs, key) {
+    for (let i = 1; i <= cs.NHC.NROFARTIFACTS; i++) if (cs.cstr(cs.c.artifact.artiname(i)) === key) return i;
+    return 0;
+}
+
+/**
+ * corpsenm of a type whose record does not carry it, as mksobj() (mkobj.c)
+ * leaves it: a glob's own ooze or pudding, 0 for gems ("LOADSTONE hack") and
+ * for the potion and leash overloads (fromsink, leashmon), else NON_PM.
+ */
+function defaultCorpsenm(cs, otyp, oclass) {
+    const N = cs.NHC;
+    if (otyp >= N.GLOB_OF_GRAY_OOZE && otyp <= N.GLOB_OF_BLACK_PUDDING) return N.PM_GRAY_OOZE + otyp - N.GLOB_OF_GRAY_OOZE;
+    return oclass === N.GEM_CLASS || oclass === N.POTION_CLASS || otyp === N.LEASH ? 0 : N.NON_PM;
+}
+
+/** The {spe, corpsenm, usecount} cells a record's type-conditioned fields stand for: typeState() reversed. */
+function typeCells({ cs }, obj, otyp, oclass, r) {
+    const N = cs.NHC;
+    const idx = (list, v) => Math.max(0, list.indexOf(v)); // an elided enum is the list's first (default) entry
+    const species = speciesIndex(cs, r.species);
+    switch (otyp) {
+        case N.CORPSE: case N.FIGURINE: case N.STATUE:
+            return { corpsenm: species, spe: idx(GENDERS, r.gender) | b4(r.historic) };
+        case N.EGG: return { corpsenm: species, spe: r.laidByHero ? 1 : r.royalJellyUpgraded ? 2 : 0 };
+        case N.TIN:
+            return { corpsenm: species,
+                spe: r.tinContents === 'spinach' ? 1 : r.preparation ? -1 - TIN_PREPARATIONS.indexOf(r.preparation) : 0 };
+        case N.SLIME_MOLD: return { spe: idNumber(r.fruit) };
+        case N.CANDY_BAR: { // candy_wrappers[] is static in read.c: find the index whose text matches
+            let s = 1;
+            for (; s < 12; s++) {
+                cs.setI8(obj, cs.FLD.obj_spe, s);
+                if (cs.cstr(cs.c.read.candy_wrapper_text(obj)) === r.wrapper) break;
+            }
+            return { spe: s };
+        }
+        case N.LARGE_BOX: case N.CHEST: return { spe: idx(['ordinary', "Schrodinger's cat", 'royal coffers'], r.specialContents) };
+        case N.LEASH: return { corpsenm: r.leashedMonster ? idNumber(r.leashedMonster.$ref) : 0 };
+        case N.SCR_SCARE_MONSTER: return { spe: idx(['untouched', 'picked up'], r.pickupState) };
+        case N.SCR_MAIL: return { spe: idx(['normal', 'bones or wish', 'written'], r.provenance) };
+        case N.TALLOW_CANDLE: case N.WAX_CANDLE: case N.BRASS_LANTERN: case N.OIL_LAMP:
+            return { spe: r.transformedFromSpecialLight ? 0 : 1 };
+        case N.SPE_NOVEL: return { corpsenm: r.novelIndex ?? 0, usecount: r.studyCount };
+    }
+    if (oclass === N.POTION_CLASS) return { corpsenm: r.fromSink ? 1 : 0 };
+    // the remaining arms keep one number in spe, or the study count in usecount
+    return { spe: r.enchantment ?? r.charges ?? r.wetness ?? r.attachedCandles ?? r.stackVariant
+        ?? (r.djinniPresent || r.createdByHero ? 1 : 0), usecount: r.studyCount };
+}
+const b4 = (historic) => (historic ? 4 : 0); // CORPSTAT_HISTORIC
+
+/** A migrating object's destination (ox = dnum, oy = dlevel), MIGR_* code in owornmask, origin and trait mask. */
+function restoreMigration(cs, obj, place) {
+    const F = cs.FLD;
+    const dlevel = (addr) => {
+        // svd.dungeons[] index by dname; dlevel = ledger - ledger_start (ledger_no(), dungeon.c)
+        let dnum = 0;
+        while (cs.cstr(cs.elem(cs.decl.svd, dnum, F.sizeof_dungeon)) !== addr.dungeon) dnum++;
+        return [dnum, addr.ledger - cs.i32(cs.elem(cs.decl.svd, dnum, F.sizeof_dungeon), F.dungeon_ledger_start)];
+    };
+    const [dnum, lev] = place.destination ? dlevel(place.destination) : [0, 0];
+    cs.setI16(obj, F.obj_ox, dnum);
+    cs.setI16(obj, F.obj_oy, lev);
+    const [fromDnum, fromLev] = dlevel(place.migrationOrigin);
+    cs.setI16(obj, F.obj_omigr_from_dnum, fromDnum);
+    cs.setI16(obj, F.obj_omigr_from_dlevel, fromLev);
+    cs.setI64(obj, F.obj_owornmask, ARRIVALS.indexOf(place.arrival) | b(place.doNotBreak) << 10
+        | b(place.doNotScatter) << 11 | b(place.toSpecies) << 12 | b(place.leftovers) << 13);
+    if (place.toSpecies) { // migr_species: the M2_* mask
+        const traits = place.migrationTraits ?? [];
+        cs.setI32(obj, F.obj_corpsenm, MIGRATION_TRAITS.reduce((m, [key, bit]) => (traits.includes(key) ? m | bit : m), 0));
+    }
+}
+const b = (v) => (v ? 1 : 0);

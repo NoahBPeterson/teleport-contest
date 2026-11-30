@@ -9,10 +9,10 @@ import * as level from './level.mjs';
 import { monsterKey } from './monsters.mjs';
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['wintty'];
+export const C_MODULES = ['wintty', 'display', 'botl', 'topl', 'termcap'];
 
 /** ttyDisplay->toplin TOPLINE_EMPTY / TOPLINE_NEED_MORE (wintty.h). */
-const TOPLINE_EMPTY = 0, TOPLINE_NEED_MORE = 1;
+const TOPLINE_EMPTY = 0, TOPLINE_NEED_MORE = 1, TOPLINE_NON_EMPTY = 2;
 /** The engulfing box's squares S_sw_tl .. S_sw_br (defsym.h), as the swallow symbol names. */
 const SWALLOW_SYMBOLS = ['top left', 'top center', 'top right', 'middle left', 'middle right', 'bottom left',
     'bottom center', 'bottom right'].map((s) => `swallow ${s}`);
@@ -54,26 +54,84 @@ export function presentationDocument({ cs, session }) {
  * map window's buffer, differs from the hero's memory of it (levl[x][y].glyph).
  */
 function drawnGlyphs(cs) {
-    const { FLD, NHC, decl: { gg, svl } } = cs;
-    if (!level.rememberedGlyph) return null; // level.mjs's glyph decoder is not written yet
+    const { FLD, decl: { gg, svl } } = cs;
     const out = [];
     for (let y = 0; y < ROWNO; y++) {
         for (let x = 1; x < COLNO; x++) {
             const drawn = cs.i32(cs.elem(gg, y * COLNO + x, FLD.sizeof_gbuf_entry), FLD.gbuf_entry_glyphinfo);
             const remembered = cs.i32(cs.elem(cs.at(svl, FLD.instance_globals_saved_l_level), x * ROWNO + y, FLD.sizeof_rm));
-            if (drawn === remembered) continue;
-            // swallow_to_glyph(): GLYPH_SWALLOW_OFF + (monster << 3 | box square)
-            const swallow = drawn - NHC.GLYPH_SWALLOW_OFF;
-            const glyph = swallow >= 0 && swallow < NHC.NUMMONS << 3
-                ? { kind: 'swallow', species: monsterKey(cs, swallow >> 3), symbol: SWALLOW_SYMBOLS[swallow & 7] }
-                : level.rememberedGlyph(cs, drawn);
-            out.push({ x, y, glyph });
+            if (drawn !== remembered) out.push({ x, y, glyph: drawnGlyph(cs, drawn) });
         }
     }
     return out;
 }
 
+/** The DrawnGlyph record of a glyph number: an engulfing-box square, else a RememberedGlyph (level.mjs). */
+function drawnGlyph(cs, g) {
+    const swallow = g - cs.NHC.GLYPH_SWALLOW_OFF; // swallow_to_glyph(): GLYPH_SWALLOW_OFF + (monster << 3 | box square)
+    return swallow >= 0 && swallow < cs.NHC.NUMMONS << 3
+        ? { kind: 'swallow', species: monsterKey(cs, swallow >> 3), symbol: SWALLOW_SYMBOLS[swallow & 7] }
+        : level.rememberedGlyph(cs, g);
+}
+
 // ---- import (import.mjs) -------------------------------------------------------
 
-/** Restore the message window and what the map shows, then redraw the whole screen. */
-export async function restorePresentation(ctx) {}
+/** A glyph record as a comparable string: keys sorted, schema defaults (null, false) left out. */
+const glyphKey = (g) => (typeof g !== 'object' ? JSON.stringify(g)
+    : Object.keys(g).sort().filter((k) => g[k] != null && g[k] !== false).map((k) => `${k}:${glyphKey(g[k])}`).join());
+
+/**
+ * Restore the screen as the exporting game showed it (FIELDS.md, "Presentation
+ * and the top line"): a full redraw, the status time, the drawn glyphs over the
+ * remembered map, the message window and the cursor on the hero; then the
+ * screen marker that the session reads as the import's screen.
+ */
+export async function restorePresentation({ cs, parts: { presentation: p } }) {
+    const { FLD, decl: { gg, svl, svm } } = cs, { display, wintty } = cs.c;
+    const messages = cs.ptr(wintty.wins, 8 * cs.decl.WIN_MESSAGE.v);
+    // An empty message window first: with a --More-- pending, docrt()'s cls() would wait for a key.
+    cs.setI32(wintty.ttyDisplay, FLD.DisplayDesc_toplin, TOPLINE_EMPTY);
+    cs.run(display.docrt());
+
+    // timebot() with moves set to the time the status line showed
+    if (p.statusTimeShown != null) {
+        const moves = cs.i64(svm, FLD.instance_globals_saved_m_moves);
+        cs.setI64(svm, FLD.instance_globals_saved_m_moves, p.statusTimeShown);
+        cs.run(cs.c.botl.timebot());
+        cs.setI64(svm, FLD.instance_globals_saved_m_moves, moves);
+    }
+
+    // Each map square shows its drawnGlyphs entry, else its remembered glyph (levl[x][y].glyph).
+    if (p.drawnGlyphs) {
+        const wanted = new Map(p.drawnGlyphs.map((e) => [e.y * COLNO + e.x, glyphKey(e.glyph)]));
+        let numbers = null; // glyph record -> glyph number, built on first need
+        const glyphNumber = (key) => {
+            numbers ??= new Map([...Array(cs.NHC.MAX_GLYPH).keys()].reverse().map((g) => [glyphKey(drawnGlyph(cs, g)), g]));
+            return numbers.get(key);
+        };
+        for (let y = 0; y < ROWNO; y++) {
+            for (let x = 1; x < COLNO; x++) {
+                const remembered = cs.i32(cs.elem(cs.at(svl, FLD.instance_globals_saved_l_level), x * ROWNO + y, FLD.sizeof_rm));
+                const want = wanted.has(y * COLNO + x) ? glyphNumber(wanted.get(y * COLNO + x)) : remembered;
+                if (cs.i32(cs.elem(gg, y * COLNO + x, FLD.sizeof_gbuf_entry), FLD.gbuf_entry_glyphinfo) !== want) cs.run(display.show_glyph(x, y, want));
+            }
+        }
+    }
+    cs.run(display.flush_screen(1));
+
+    // The message window: each row painted from column 0 as addtopl() paints, cury left on the last row
+    const text = p.messageWindow?.currentMessages?.join('\n');
+    if (text) {
+        text.split('\n').forEach((row, i) => {
+            cs.setI64(messages, FLD.WinDesc_curx, 0);
+            cs.setI64(messages, FLD.WinDesc_cury, i);
+            cs.run(cs.c.topl.addtopl(cs.cptr.lit(row)));
+        });
+        cs.setI32(wintty.ttyDisplay, FLD.DisplayDesc_toplin, p.messageWindow.requiresAcknowledgement ? TOPLINE_NEED_MORE : TOPLINE_NON_EMPTY);
+    } else {
+        cs.setI64(messages, FLD.WinDesc_curx, 0);
+        cs.setI64(messages, FLD.WinDesc_cury, 0);
+    }
+    cs.run(display.curs_on_u());
+    cs.run(cs.c.termcap.nomux_capture_write_input_boundary());
+}

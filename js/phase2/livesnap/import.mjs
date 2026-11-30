@@ -89,7 +89,7 @@ export function bootRc(record) {
  * @param {import('../session.mjs').GameSession} session  booted, at its first command prompt
  */
 export async function restoreRecord(session, record) {
-    const cs = await CState.open(session.graph, [...new Set(SECTIONS.flatMap((m) => m.C_MODULES ?? []))]);
+    const cs = await CState.open(session.graph, [...new Set(['vision', ...SECTIONS.flatMap((m) => m.C_MODULES ?? [])])]);
     const parts = record.game.parts;
     const ctx = {
         cs, session, record, parts,
@@ -111,6 +111,9 @@ export async function restoreRecord(session, record) {
     entities.placeLevelEntities(ctx, parts[current]);
     entities.placeGlobalEntities(ctx);
     hero.restoreHero(ctx);
+    // What blocks sight (walls, doors, boulders) is cached per level; rebuild it
+    // for the restored level and hero before anything is drawn.
+    cs.run(cs.c.vision.vision_reset());
     await presentation.restorePresentation(ctx);
     core.restoreRng(ctx);
 }

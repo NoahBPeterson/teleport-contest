@@ -12,14 +12,15 @@
 // and the level-local chains); `ledger` names it.
 
 import { currentLedger } from './level.mjs';
-import { objectRecord, objectId } from './objects.mjs';
-import { monsterRecord, monsterId } from './monsters.mjs';
+import { objectRecord, objectId, restoreObject } from './objects.mjs';
+import { monsterRecord, monsterId, restoreMonster } from './monsters.mjs';
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['dungeon', 'cmd', 'drawing', 'worm'];
+export const C_MODULES = ['dungeon', 'cmd', 'drawing', 'worm', 'alloc'];
 
 // C constants (obj.h, hack.h, global.h, timeout.c, engrave.h) not exported by nhconst.js.
-const OBJ_FLOOR = 1, OBJ_CONTAINED = 2, OBJ_MINVENT = 4, OBJ_BURIED = 6, OBJ_FREE = 0;
+const OBJ_FREE = 0, OBJ_FLOOR = 1, OBJ_CONTAINED = 2, OBJ_INVENT = 3, OBJ_MINVENT = 4, OBJ_MIGRATING = 5,
+    OBJ_BURIED = 6, OBJ_ONBILL = 7;
 const COLNO = 80, ROWNO = 21;
 /** timeout_funcs[] order (timeout.c): func_index -> enum timer-action. */
 const TIMER_ACTIONS = ['rot organic', 'rot corpse', 'revive monster', 'zombify monster', 'burn object',
@@ -216,16 +217,19 @@ const byId = (records) => Object.fromEntries(records.map((r) => [r.id, r]));
 
 const trapId = (cs, t) => `trap:${coordAt(cs, t, cs.FLD.trap_tx).join(':')}`;
 
+/** The enum trap key of ttyp: defsyms[trap_to_defsym(ttyp)].explanation, the C trap name; the
+ *  remembered trapped door/chest are distinct keys, and NO_TRAP has no defsym. */
+function trapKey(cs, ttyp) {
+    const name = cs.strField(cs.elem(cs.c.drawing.defsyms, cs.NHC.S_arrow_trap + ttyp - 1, cs.FLD.sizeof_symdef), cs.FLD.symdef_explanation);
+    return ttyp ? (ttyp >= cs.NHC.TRAPPED_DOOR ? `${name} memory` : name) : 'none';
+}
+
 /** A struct trap; ttyp/tseen/once/madeby_u are bits 0-4/5/6/7 of one byte. */
 function trapRecord(cs, t) {
     const F = cs.FLD, NHC = cs.NHC, bits = cs.u8(t, F.trap_ttyp), ttyp = bits & 31;
     const dst = cs.at(t, F.trap_dst);
-    // defsyms[trap_to_defsym(ttyp)].explanation, the C trap name; the remembered
-    // trapped door/chest are distinct keys, and NO_TRAP has no defsym.
-    const name = cs.strField(cs.elem(cs.c.drawing.defsyms, NHC.S_arrow_trap + ttyp - 1, F.sizeof_symdef), F.symdef_explanation);
     const rec = {
-        id: trapId(cs, t), position: coordAt(cs, t, F.trap_tx),
-        type: ttyp ? (ttyp >= NHC.TRAPPED_DOOR ? `${name} memory` : name) : 'none',
+        id: trapId(cs, t), position: coordAt(cs, t, F.trap_tx), type: trapKey(cs, ttyp),
         // dst is {-1,-1} until a hole, trap door or portal fixes its destination (maketrap)
         destinationLevel: cs.i16(dst, F.d_level_dlevel) === -1 ? null : `level:${cs.c.dungeon.ledger_no(dst)}`,
         seen: !!(bits & 32), triggeredOnce: !!(bits & 64), madeByHero: !!(bits & 128),
@@ -370,11 +374,349 @@ export function terrainFlagState(cs, typ, flags) {
 }
 
 // ---- import (import.mjs) -------------------------------------------------------
+//
+// Structs are allocated with C's alloc() (zeroed, no random numbers) at the sizes
+// generated code allocates them with. Chains are linked in the record's orders;
+// what a level part links is exactly what savelev() saves of the live level.
 
-/** Create a C struct for every object and monster of every part, register them in
- *  ctx.refs, then fill them (objects.restoreObject, monsters.restoreMonster). */
-export function createEntities(ctx) {}
-/** Link a level part's monsters, objects, traps, engravings, ... into the live level. */
-export function placeLevelEntities(ctx, part) {}
-/** Link the global part's entities: inventory, migrating, timers, light sources, ... */
-export function placeGlobalEntities(ctx) {}
+/** C alloc(n): fresh zeroed storage. */
+const calloc = (cs, n) => cs.run(cs.c.alloc.alloc(n));
+/** The part a scoped ref points into ('' for the referring part) and the entity id it names. */
+const refPart = (r) => r.$ref.split('#')[0];
+const refId = (r) => r.$ref.split('/').pop();
+const num = (id) => Number(id.split(':').pop());
+
+/** Link `structs` through the next pointer at `nextOff`; returns the head (or null). */
+function linkChain(cs, structs, nextOff = 0) {
+    structs.forEach((p, i) => cs.setPtr(p, nextOff, structs[i + 1] ?? null));
+    return structs[0] ?? null;
+}
+
+/** Link the objects `ids` through nobj, each with `where` (obj.h OBJ_*) and `holder` in obj.v
+ *  (ocontainer / ocarry) when it has one; returns the head. */
+function linkObjects(ctx, ids = [], where, holder) {
+    const { cs } = ctx, objs = ids.map((id) => ctx.refs.objects.get(id));
+    for (const o of objs) {
+        cs.setI8(o, cs.FLD.obj_where, where);
+        if (holder) cs.setPtr(o, cs.FLD.obj_v, holder);
+    }
+    return linkChain(cs, objs);
+}
+
+/** Copy a JS string of byte chars into C memory at p + off, NUL-terminated. */
+function putStr(cs, p, off, s) {
+    for (let i = 0; i < s.length; i++) cs.setI8(p, off + i, s.charCodeAt(i));
+    cs.setI8(p, off + s.length, 0);
+}
+/** A fresh C copy of a string, or NULL for null. */
+function newStr(cs, s) {
+    if (s == null) return null;
+    const p = calloc(cs, s.length + 1);
+    putStr(cs, p, 0, s);
+    return p;
+}
+
+/** Store a level id as a d_level {dnum, dlevel} at p (ledger_to_dnum / ledger_to_dlev). */
+function setLevel(cs, p, levelId) {
+    const ledger = num(levelId), d = cs.c.dungeon;
+    cs.setI16(p, 0, cs.run(d.ledger_to_dnum(ledger)));
+    cs.setI16(p, cs.FLD.d_level_dlevel, cs.run(d.ledger_to_dlev(ledger)));
+}
+
+/** Empty the live level's entity chains and grids (savelev() frees the rest of a saved level). */
+function clearLevel(cs) {
+    const F = cs.FLD, lev = levelOf(cs);
+    for (const off of [F.dlevel_t_objlist, F.dlevel_t_buriedobjlist, F.dlevel_t_monlist, F.dlevel_t_damagelist, F.dlevel_t_bonesinfo])
+        cs.setPtr(lev, off, null);
+    for (let i = 0; i < COLNO * ROWNO; i++) {
+        cs.setPtr(lev, F.dlevel_t_objects + 8 * i, null);
+        cs.setPtr(lev, F.dlevel_t_monsters + 8 * i, null);
+    }
+    cs.setPtr(cs.decl.gf, 0, null); // ftrap
+    cs.decl.head_engr.v = null;
+    cs.setPtr(cs.decl.gs, F.instance_globals_s_stairs, null);
+    cs.setI32(cs.decl.svn, F.instance_globals_saved_n_n_regions, 0);
+    for (const a of wormStatics(cs)) a.buf.fill(0);
+}
+
+/** A grid cell of svl.level.objects / .monsters: [x][y] of ROWNO pointers per column. */
+const cell = (base, [x, y]) => base + 8 * (x * ROWNO + y);
+
+/** Discard the booted game's entities, then create a struct for every object and monster of
+ *  every part, register it in ctx.refs, link contents and inventories, and fill each from its
+ *  record (objects.restoreObject, monsters.restoreMonster; extras are theirs to allocate). */
+export function createEntities(ctx) {
+    const { cs, refs } = ctx, F = cs.FLD, d = cs.decl;
+    clearLevel(cs);
+    for (const [g, off] of [[d.gi, F.instance_globals_i_invent], [d.gm, F.instance_globals_m_migrating_mons],
+        [d.gm, F.instance_globals_m_migrating_objs], [d.gm, F.instance_globals_m_mydogs], [d.gb, F.instance_globals_b_billobjs],
+        [d.gg, F.instance_globals_g_gmst_invent], [d.gt, F.instance_globals_t_timer_base], [d.gl, F.instance_globals_l_light_base]])
+        cs.setPtr(g, off, null);
+    const parts = Object.values(ctx.parts).filter((p) => p.entities);
+    for (const { entities: E } of parts) {
+        for (const id in E.objects) refs.objects.set(id, calloc(cs, F.sizeof_obj));
+        for (const id in E.monsters) refs.monsters.set(id, calloc(cs, F.sizeof_monst));
+    }
+    for (const { entities: E } of parts) {
+        for (const [id, r] of Object.entries(E.objects)) {
+            const obj = refs.objects.get(id);
+            cs.setI32(obj, F.obj_o_id, num(id));
+            cs.setPtr(obj, F.obj_cobj, linkObjects(ctx, r.contents, OBJ_CONTAINED, obj));
+        }
+        for (const [id, r] of Object.entries(E.monsters)) {
+            const mon = refs.monsters.get(id);
+            cs.setI32(mon, F.monst_m_id, num(id));
+            cs.setPtr(mon, F.monst_minvent, linkObjects(ctx, r.inventory, OBJ_MINVENT, mon));
+        }
+    }
+    for (const { entities: E } of parts) {
+        for (const [id, r] of Object.entries(E.objects)) restoreObject(ctx, refs.objects.get(id), r);
+        for (const [id, r] of Object.entries(E.monsters)) restoreMonster(ctx, refs.monsters.get(id), r);
+    }
+}
+
+/** The part owning a timer: a level timer's level, else its object ref's part ('' = global). */
+const timerOwner = (t) => (t.kind === 'level' ? t.target.level : refPart(t.target));
+
+/** The timers kept by `keep(owner)`, as C timer_elements in scheduler.timerQueue order. */
+function timerChain(ctx, keep) {
+    const { cs } = ctx, F = cs.FLD, all = ctx.parts.global.entities.timers;
+    return linkChain(cs, ctx.parts.global.scheduler.timerQueue.map((id) => all[id]).filter((t) => keep(timerOwner(t))).map((t) => {
+        const fe = calloc(cs, 48);
+        cs.setI64(fe, F.timer_element_timeout, t.deadline);
+        cs.setI64(fe, F.timer_element_tid, num(t.id));
+        cs.setI16(fe, F.timer_element_kind, t.kind === 'level' ? cs.NHC.TIMER_LEVEL : cs.NHC.TIMER_OBJECT);
+        cs.setI16(fe, F.timer_element_func_index, TIMER_ACTIONS.indexOf(t.action));
+        // arg: a level timer's square packed as (x << 16) | y, an object timer's object
+        if (t.kind === 'level') cs.setI64(fe, F.timer_element_arg, (t.target.position[0] << 16) | t.target.position[1]);
+        else cs.setPtr(fe, F.timer_element_arg, ctx.refs.objects.get(refId(t.target)));
+        return fe;
+    }));
+}
+
+/** C light sources for `refs` (scoped refs into the parts' lightSources registries), in order. */
+function lightChain(ctx, lightRefs) {
+    const { cs } = ctx, F = cs.FLD;
+    return linkChain(cs, lightRefs.map((r) => {
+        const l = (ctx.parts[refPart(r)] ?? ctx.parts.global).entities.lightSources[refId(r)];
+        const ls = calloc(cs, 32), isObject = l.target?.$ref.includes('/objects/');
+        cs.setI16(ls, F.light_source_range, l.radius);
+        cs.setI16(ls, F.light_source_type, isObject ? cs.NHC.LS_OBJECT : cs.NHC.LS_MONSTER);
+        // id: the target struct (&youmonst for the hero); x, y are recomputed by do_light_sources()
+        cs.setPtr(ls, F.light_source_id, l.heroAttached ? cs.at(cs.decl.gy, F.instance_globals_y_youmonst)
+            : ctx.refs[isObject ? 'objects' : 'monsters'].get(refId(l.target)));
+        return ls;
+    }));
+}
+
+/** Global bill objects whose shopkeeper is owned by part `levelId`, in billObjects order. */
+const billsOf = (ctx, levelId) => ctx.parts.global.ordering.billObjects
+    .filter((id) => refPart(ctx.parts.global.entities.objects[id].placement.shopkeeper) === levelId);
+
+/** Link a level part's entities into the live level, in its orderings (8.4). An inactive level
+ *  also gets its timers, light sources and bill objects, which savelev() saves with it; the
+ *  current level's join the global batch in placeGlobalEntities. */
+export function placeLevelEntities(ctx, part) {
+    const { cs, refs } = ctx, F = cs.FLD, lev = levelOf(cs), E = part.entities, O = part.ordering;
+    const mon = (id) => refs.monsters.get(id);
+    clearLevel(cs);
+    // monsters: fmon in processing order; floor monsters but the steed also on the monster grid
+    cs.setPtr(lev, F.dlevel_t_monlist, linkChain(cs, O.monsters.map(mon)));
+    const steed = ctx.parts.global.hero.riding?.steed;
+    let deleted = 0;
+    for (const id of O.monsters) {
+        const r = E.monsters[id];
+        if (r.placement === 'floor' && r.position && id !== (steed && refId(steed)))
+            cs.setPtr(lev, cell(F.dlevel_t_monsters, r.position), mon(id));
+        if (r.placement === 'deleted') deleted++;
+    }
+    // dmonsfree() expects iflags.purge_monsters to count the dead fmon nodes
+    cs.setI32(cs.decl.iflags, F.instance_flags_purge_monsters, deleted);
+    // objects: floor and buried chains (nobj), then each pile top-down through nexthere (obj.v)
+    cs.setPtr(lev, F.dlevel_t_objlist, linkObjects(ctx, O.floorObjects, OBJ_FLOOR));
+    cs.setPtr(lev, F.dlevel_t_buriedobjlist, linkObjects(ctx, O.buriedObjects, OBJ_BURIED));
+    for (const pile of O.piles) {
+        const objs = (pile.objects ?? []).map((id) => refs.objects.get(id));
+        cs.setPtr(lev, cell(F.dlevel_t_objects, pile.at), linkChain(cs, objs, F.obj_v));
+    }
+    cs.setPtr(cs.decl.gf, 0, linkChain(cs, O.traps.map((id) => trapStruct(cs, E.traps[id]))));
+    cs.decl.head_engr.v = linkChain(cs, O.engravings.map((id) => engravingStruct(cs, E.engravings[id])));
+    cs.setPtr(cs.decl.gs, F.instance_globals_s_stairs,
+        linkChain(cs, O.stairs.map((id) => stairStruct(cs, E.stairs[id])), F.stairway_next));
+    placeRegions(ctx, part);
+    placeWorms(ctx, part);
+    cs.setPtr(lev, F.dlevel_t_bonesinfo, linkChain(cs, (E.cemetery ?? []).map((c) => {
+        const p = calloc(cs, 184);
+        putStr(cs, p, F.cemetery_who, c.who);
+        putStr(cs, p, F.cemetery_how, c.deathReason);
+        putStr(cs, p, F.cemetery_when, c.deathDatetime);
+        cs.setI16(p, F.cemetery_frpx, c.position[0]);
+        cs.setI16(p, F.cemetery_frpy, c.position[1]);
+        cs.setI8(p, F.cemetery_bonesknown, +!!c.known);
+        return p;
+    })));
+    cs.setPtr(lev, F.dlevel_t_damagelist, linkChain(cs, (E.shopDamage ?? []).map((s) => {
+        const p = calloc(cs, 32), [typ, flags] = terrainFlags(cs, s.originalTerrain);
+        cs.setI64(p, F.damage_when, s.createdMove);
+        cs.setI64(p, F.damage_cost, s.repairCost);
+        cs.setI16(p, F.damage_place, s.position[0]);
+        cs.setI16(p, F.damage_place + 2, s.position[1]);
+        cs.setI8(p, F.damage_typ, typ);
+        cs.setI8(p, F.damage_flags, flags);
+        return p;
+    })));
+    if (part.levelId === ctx.record.game.manifest.currentLevel) return;
+    const { gt, gl, gb } = cs.decl;
+    cs.setPtr(gt, F.instance_globals_t_timer_base, timerChain(ctx, (owner) => owner === part.levelId));
+    cs.setPtr(gl, F.instance_globals_l_light_base, lightChain(ctx, O.lightSources.map((id) => ({ $ref: `${part.levelId}#/entities/lightSources/${id}` }))));
+    cs.setPtr(gb, F.instance_globals_b_billobjs, linkObjects(ctx, billsOf(ctx, part.levelId), OBJ_ONBILL));
+}
+
+/** Link the global part: hero inventory (Hero.inventory order), migrating monsters and objects,
+ *  followers in transit, the current level's bill objects, the tutorial's sequestered inventory,
+ *  and the active batch of timers and light sources (global and current-level ones). */
+export function placeGlobalEntities(ctx) {
+    const { cs } = ctx, F = cs.FLD, d = cs.decl, g = ctx.parts.global, O = g.ordering;
+    const current = ctx.record.game.manifest.currentLevel, active = (part) => !part || part === current;
+    const mons = (ids) => linkChain(cs, ids.map((id) => ctx.refs.monsters.get(id)));
+    cs.setPtr(d.gi, F.instance_globals_i_invent, linkObjects(ctx, g.hero.inventory, OBJ_INVENT));
+    cs.setPtr(d.gm, F.instance_globals_m_migrating_objs, linkObjects(ctx, O.migratingObjects, OBJ_MIGRATING));
+    cs.setPtr(d.gm, F.instance_globals_m_migrating_mons, mons(O.migratingMonsters));
+    cs.setPtr(d.gm, F.instance_globals_m_mydogs, mons(O.followersInTransit));
+    cs.setPtr(d.gb, F.instance_globals_b_billobjs, linkObjects(ctx, billsOf(ctx, current), OBJ_ONBILL));
+    cs.setPtr(d.gg, F.instance_globals_g_gmst_invent, linkObjects(ctx, g.tutorial?.suspension?.hero.inventory, OBJ_FREE));
+    cs.setPtr(d.gt, F.instance_globals_t_timer_base, timerChain(ctx, active));
+    cs.setPtr(d.gl, F.instance_globals_l_light_base, lightChain(ctx, O.lightSources.filter((r) => active(refPart(r)))));
+}
+
+/** A struct trap from its record: launch is (-1,-1) unless the type uses it (maketrap). */
+function trapStruct(cs, r) {
+    const F = cs.FLD, t = calloc(cs, F.sizeof_trap);
+    const ttyp = Array.from({ length: cs.NHC.TRAPNUM }, (_, i) => i).find((i) => trapKey(cs, i) === r.type);
+    const setCoord = (off, [x, y]) => { cs.setI16(t, off, x); cs.setI16(t, off + 2, y); };
+    setCoord(F.trap_tx, r.position);
+    if (r.destinationLevel) setLevel(cs, cs.at(t, F.trap_dst), r.destinationLevel);
+    else setCoord(F.trap_dst, [-1, -1]);
+    setCoord(F.trap_launch, r.launchPosition ?? r.destinationPosition ?? [-1, -1]);
+    if (r.secondaryLaunchPosition) setCoord(F.trap_vl, r.secondaryLaunchPosition);
+    if (r.adjacentPitMask) cs.setI8(t, F.trap_vl, r.adjacentPitMask);
+    if (r.noteIndex) cs.setI16(t, F.trap_vl, r.noteIndex);
+    cs.setI8(t, F.trap_ttyp, ttyp | (r.seen && 32) | (r.triggeredOnce && 64) | (r.madeByHero && 128));
+    return t;
+}
+
+/** A struct engr: three engr_szeach-sized text slots after the 64-byte struct; the actual and
+ *  remembered pointers skip the recoverable prefix wiping has hidden. */
+function engravingStruct(cs, r) {
+    const F = cs.FLD, full = [r.recoverableText ?? r.actualText, r.recoverableRememberedText ?? r.rememberedText, r.pristineText];
+    const size = Math.max(...full.map((s) => s.length)) + 1, e = calloc(cs, 64 + 3 * size);
+    [r.actualText, r.rememberedText, r.pristineText].forEach((s, i) => {
+        putStr(cs, e, 64 + i * size, full[i]);
+        cs.setPtr(e, F.engr_engr_txt + 8 * i, cs.at(e, 64 + i * size + full[i].length - s.length));
+    });
+    cs.setI16(e, F.engr_engr_x, r.position[0]);
+    cs.setI16(e, F.engr_engr_y, r.position[1]);
+    cs.setI32(e, F.engr_engr_szeach, size);
+    cs.setI32(e, F.engr_engr_alloc, 3 * size);
+    cs.setI64(e, F.engr_engr_time, r.completionMove);
+    cs.setI8(e, F.engr_engr_type, ENGRAVING_TYPES.indexOf(r.type) + 1);
+    cs.setI8(e, F.engr_guardobjects, (r.guardsObjects && 1) | (r.wipeproof && 2) | (r.read && 4) | (r.revealed && 8));
+    return e;
+}
+
+/** A struct stairway (24 bytes, stairway_add()). */
+function stairStruct(cs, r) {
+    const F = cs.FLD, s = calloc(cs, 24);
+    cs.setI16(s, 0, r.position[0]);
+    cs.setI16(s, 2, r.position[1]);
+    setLevel(cs, cs.at(s, F.stairway_tolev), r.destinationLevel);
+    cs.setI8(s, F.stairway_up, +!!r.up);
+    cs.setI8(s, F.stairway_isladder, +!!r.ladder);
+    cs.setI8(s, F.stairway_u_traversed, +!!r.traversedByHero);
+    return s;
+}
+
+/** gr.regions: each gas cloud as create_region() + make_gas_cloud() build it (region.c). */
+function placeRegions(ctx, part) {
+    const { cs } = ctx, F = cs.FLD, NHC = cs.NHC, regions = part.ordering.regions.map((id) => part.entities.regions[id]);
+    const capacity = Math.max(part.regionAllocationCapacity ?? 0, regions.length);
+    const table = calloc(cs, 8 * capacity || 8);
+    regions.forEach((r, i) => {
+        const reg = calloc(cs, 96), rects = calloc(cs, 8 * r.rectangles.length);
+        const box = [COLNO, ROWNO, 0, 0]; // lx, ly, hx, hy
+        r.rectangles.forEach((q, k) => {
+            [q.lowX, q.lowY, q.highX, q.highY].forEach((v, j) => cs.setI16(rects, 8 * k + 2 * j, v));
+            box[0] = Math.min(box[0], q.lowX); box[1] = Math.min(box[1], q.lowY);
+            box[2] = Math.max(box[2], q.highX); box[3] = Math.max(box[3], q.highY);
+        });
+        box.forEach((v, j) => cs.setI16(reg, 2 * j, v));
+        cs.setPtr(reg, F.NhRegion_rects, rects);
+        cs.setI16(reg, F.NhRegion_nrects, r.rectangles.length);
+        cs.setI8(reg, F.NhRegion_attach_2_u, +(r.attachment.kind === 'hero'));
+        cs.setI32(reg, F.NhRegion_attach_2_m, r.attachment.monster ? num(refId(r.attachment.monster)) : 0);
+        cs.setPtr(reg, F.NhRegion_enter_msg, newStr(cs, r.enterMessage));
+        cs.setPtr(reg, F.NhRegion_leave_msg, newStr(cs, r.leaveMessage));
+        // ttl counts from the level's last active move; -1 is forever
+        cs.setI64(reg, F.NhRegion_ttl, r.expirationMove == null ? -1 : BigInt(r.expirationMove) - BigInt(part.lastActiveMove));
+        // callbacks: INSIDE_GAS_CLOUD 0, EXPIRE_GAS_CLOUD 1, the rest NO_CALLBACK
+        for (const off of [F.NhRegion_can_enter_f, F.NhRegion_enter_f, F.NhRegion_can_leave_f, F.NhRegion_leave_f]) cs.setI16(reg, off, -1);
+        cs.setI16(reg, F.NhRegion_expire_f, 1);
+        // REG_HERO_INSIDE 1, REG_NOT_HEROS 2
+        cs.setI32(reg, F.NhRegion_player_flags, (r.heroInside && 1) | (!r.blamedOnHero && 2));
+        const inside = r.monstersInside ?? [], monsters = calloc(cs, 4 * (r.monsterRosterCapacity ?? inside.length) || 4);
+        inside.forEach((id, k) => cs.setI32(monsters, 4 * k, num(id)));
+        cs.setPtr(reg, F.NhRegion_monsters, monsters);
+        cs.setI16(reg, F.NhRegion_n_monst, inside.length);
+        cs.setI16(reg, F.NhRegion_max_monst, r.monsterRosterCapacity ?? inside.length);
+        cs.setI8(reg, F.NhRegion_visible, +!!r.visible);
+        // cmap_to_glyph(S_poisoncloud / S_cloud)
+        cs.setI32(reg, F.NhRegion_glyph, r.damage ? NHC.S_poisoncloud - NHC.S_digbeam + NHC.GLYPH_CMAP_C_OFF
+            : NHC.S_cloud - NHC.S_grave + NHC.GLYPH_CMAP_B_OFF);
+        cs.setI32(reg, F.NhRegion_arg, r.damage);
+        cs.setPtr(table, 8 * i, reg);
+    });
+    cs.setPtr(cs.decl.gr, F.instance_globals_r_regions, table);
+    cs.setI32(cs.decl.svn, F.instance_globals_saved_n_n_regions, regions.length);
+    cs.setI32(cs.decl.gm, F.instance_globals_m_max_regions, capacity);
+}
+
+/** Long worms: wtails[n] .. wheads[n] segment chains (16-byte wseg) and wgrowtime[n]; a placed
+ *  worm's tail segments (all but the head helper) also occupy the monster grid (place_wsegs). */
+function placeWorms(ctx, part) {
+    const { cs } = ctx, F = cs.FLD, [heads, tails, growth] = wormStatics(cs), lev = levelOf(cs);
+    for (const id of part.ordering.worms) {
+        const w = part.entities.worms[id], n = num(id), mon = ctx.refs.monsters.get(refId(w.monster));
+        const segs = w.segments.map(([x, y]) => {
+            const s = calloc(cs, 16);
+            cs.setI16(s, F.wseg_wx, x);
+            cs.setI16(s, F.wseg_wy, y);
+            return s;
+        });
+        cs.setPtr(tails, 8 * n, linkChain(cs, segs));
+        cs.setPtr(heads, 8 * n, segs.at(-1));
+        cs.setI64(growth, 8 * n, w.nextGrowthMove);
+        if (part.entities.monsters[refId(w.monster)].placement === 'floor')
+            for (const pos of w.segments.slice(0, -1)) cs.setPtr(lev, cell(F.dlevel_t_monsters, pos), mon);
+    }
+}
+
+/** rm.flags bits of the TerrainFlagState fields (rm.h), and residue; inverse of terrainFlagState. */
+const FLAG_BITS = { wallNonDiggable: 8, wallNonPassable: 16, doorTrapped: 16, treeLooted: 1, treeSwarmReleased: 2,
+    sinkLootedPudding: 1, sinkLootedDishwasher: 2, sinkLootedRing: 4, throneLooted: 1, fountainLooted: 1,
+    fountainWarned: 2, graveEmpty: 1, altarShrine: 8, altarSanctum: 16 };
+const FLAG_VALUES = {
+    doorState: { doorway: 0, broken: 1, open: 2, closed: 4, locked: 8 },
+    drawbridgeDirection: { north: 0, south: 1, east: 2, west: 3 },
+    drawbridgeSubstrate: { moat: 0, lava: 4, ice: 8, floor: 16 },
+    altarAlignment: { unaligned: 0, chaotic: 1, neutral: 2, lawful: 4 },
+    ladderDirection: { up: 1, down: 2 }, iceOrigin: { pool: 8, moat: 16 },
+};
+
+/** [rm.typ, rm.flags] of a TerrainFlagState. */
+function terrainFlags(cs, s) {
+    let flags = (s.wallMode ?? 0) | (s.terrainTransitionResidue ?? 0);
+    for (const k in FLAG_BITS) if (s[k]) flags |= FLAG_BITS[k];
+    for (const k in FLAG_VALUES) if (s[k] != null) flags |= FLAG_VALUES[k][s[k]];
+    const typ = Array.from({ length: cs.NHC.MAX_TYPE }, (_, i) => i).find((i) => cs.cstr(cs.c.cmd.levltyp_to_name(i)) === s.terrain);
+    return [typ, flags];
+}

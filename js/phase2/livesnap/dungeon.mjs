@@ -11,7 +11,7 @@ import { objectKey, materialKey } from './objects.mjs';
 import { monsterKey } from './monsters.mjs';
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['dungeon', 'artifact', 'lapi'];
+export const C_MODULES = ['dungeon', 'artifact', 'lapi', 'nhlua', 'questpgr'];
 
 /** Amask2align() of an AM_* mask (align.h), as enum alignment; also MSA_* 1..3 (mapseen msalign). */
 const ALIGNMENTS = ['unaligned', 'chaotic', 'neutral', 'lawful', 'lawful'];
@@ -49,6 +49,8 @@ const GENDERS = ['male', 'female', 'neuter'];
 const ARTIFACT_FLAGS = ['exists', 'found', 'gift', 'wish', 'named', 'viaDip', 'levelDefined', 'bones', 'randomlyGenerated'];
 /** kinfo.format KILLED_BY_AN, KILLED_BY, NO_KILLER_PREFIX (hack.h). */
 const KILLER_FORMATS = ['killed by an', 'killed by', 'no prefix'];
+/** The properties delayed_killer() is called with (SICK, STONED, SLIMED, POLYMORPH), as enum property. */
+const killerProperties = (NHC) => ({ [NHC.SICK]: 'fatal sickness', [NHC.STONED]: 'petrification', [NHC.SLIMED]: 'sliming', [NHC.POLYMORPH]: 'polymorph' });
 /** File offsets of the oracles file's entries (dat/oracles, written by makedefs): entry 0 is the scornful one. */
 const ORACLE_OFFSETS = [0xca, 0x268, 0x332, 0x3bf, 0x4fa, 0x5f8, 0x6af, 0x791, 0x85d, 0x99b, 0xa68, 0xb6c, 0xc7c,
     0xd9b, 0xe9c, 0xf96, 0x1076, 0x127e, 0x141f, 0x1623, 0x170a];
@@ -301,13 +303,12 @@ export function progressState({ cs }) {
     // svk.killer: the immediate attribution, then its `next` chain of delayed ones (newest first)
     const killerName = (k) => cs.cstr(k, FLD.kinfo_name);
     const killerFormat = (k) => KILLER_FORMATS[cs.i32(k, FLD.kinfo_format)];
-    const KILLER_PROPERTIES = { [NHC.SICK]: 'fatal sickness', [NHC.STONED]: 'petrification', [NHC.SLIMED]: 'sliming', [NHC.POLYMORPH]: 'polymorph' };
     return {
         quest, artifacts, artifactDiscoveryOrder, monsterVitality, remainingOracles,
         castleTune: cs.cstr(svt, 0), // svt.tune
         immediateKiller: killerName(svk) ? { format: killerFormat(svk), name: killerName(svk) } : null,
         delayedKillers: [...cs.chain(cs.ptr(svk, 0), 0)].map((k) => ({
-            property: KILLER_PROPERTIES[cs.i32(k, FLD.kinfo_id)], format: killerFormat(k), name: killerName(k),
+            property: killerProperties(NHC)[cs.i32(k, FLD.kinfo_id)], format: killerFormat(k), name: killerName(k),
         })),
         extensions: {},
     };
@@ -335,15 +336,26 @@ export function staticOverlays({ cs }) {
     return { fruits, objectDefinitions, appearanceDefinitions, extensions: {} };
 }
 
-/** oc_dir read by class (FIELDS.md 11.4): zap style for wands and spellbooks, strike mask for weapon-like objects. */
-function directionBehavior(cs, oc) {
-    const { NHC, FLD } = cs;
-    const cls = cs.i8(oc, FLD.objclass_oc_class), dir = cs.u8(oc, FLD.objclass_oc_dir) & 7;
-    if (cls === NHC.WAND_CLASS || cls === NHC.SPBOOK_CLASS) return ['not applicable', 'non-directional', 'immediate', 'ray'][dir];
-    // weapons, weapon-tools (a tool with an oc_skill, is_weptool()), iron balls and chains
+/** Zap styles 0, NODIR, IMMEDIATE, RAY of oc_dir (objclass.h) for wands and spellbooks. */
+const ZAP_STYLES = ['not applicable', 'non-directional', 'immediate', 'ray'];
+/** Strike modes PIERCE, SLASH, WHACK: the bits of oc_dir for weapon-like objects. */
+const STRIKE_MODES = ['piercing', 'slashing', 'whacking'];
+
+/** How oc_dir is read for an objclass: 'zap' for wands and spellbooks; 'strike' for weapons,
+ *  weapon-tools (a tool with an oc_skill, is_weptool()), iron balls and chains; else null. */
+function directionKind(cs, oc) {
+    const { NHC, FLD } = cs, cls = cs.i8(oc, FLD.objclass_oc_class);
+    if (cls === NHC.WAND_CLASS || cls === NHC.SPBOOK_CLASS) return 'zap';
     const strikes = [NHC.WEAPON_CLASS, NHC.BALL_CLASS, NHC.CHAIN_CLASS].includes(cls)
         || (cls === NHC.TOOL_CLASS && cs.i8(oc, FLD.objclass_oc_subtyp) !== 0);
-    const modes = ['piercing', 'slashing', 'whacking'].filter((_, i) => strikes && (dir >> i) & 1); // PIERCE, SLASH, WHACK
+    return strikes ? 'strike' : null;
+}
+
+/** oc_dir read by class (FIELDS.md 11.4); every other class is 'none'. */
+function directionBehavior(cs, oc) {
+    const kind = directionKind(cs, oc), dir = cs.u8(oc, cs.FLD.objclass_oc_dir) & 7;
+    if (kind === 'zap') return ZAP_STYLES[dir];
+    const modes = STRIKE_MODES.filter((_, i) => kind && (dir >> i) & 1);
     return !modes.length ? 'none' : modes.length < 3 ? modes.join(' and ') : 'piercing, slashing, and whacking';
 }
 
@@ -380,6 +392,268 @@ export function scriptState({ cs }) {
 export function tutorialState(ctx) { return null; }
 
 // ---- import (import.mjs) -------------------------------------------------------
+//
+// The booted game already holds a dungeon built from the record's seed, but
+// its layout can differ (a random character pick at the original start draws
+// numbers before init_dungeons()), so every saved fact is written back. The
+// records may be canonical, with schema defaults left out.
 
 /** Restore dungeon layout, knowledge, progress, overlays, script and tutorial state. */
-export function restoreDungeon(ctx) {}
+export function restoreDungeon({ cs, parts: { global: g } }) {
+    const keys = { objects: new Map(), monsters: new Map() }; // ruleset key -> otyp / pm
+    for (let otyp = 0; otyp < cs.NHC.NUM_OBJECTS; otyp++) keys.objects.set(objectKey(cs, otyp), otyp);
+    for (let pm = 0; pm < cs.NHC.NUMMONS; pm++) keys.monsters.set(monsterKey(cs, pm), pm);
+    restoreLayout(cs, g.dungeon, g.knowledge.levelOverview ?? {});
+    restoreKnowledge(cs, keys, g.knowledge, g.staticOverlays);
+    restoreProgress(cs, keys, g.progress, g.knowledge.eggKnowledge);
+    // questpgr.c's cached quest-text Lua state: stinky_nemesis() loads it through com_pager_core()
+    // asking for the text back instead of showing it (its mon argument is unused). Loading spends
+    // nhlib.lua's two shuffle draws, which the RNG restore (last) overwrites.
+    if (g.scriptState?.data?.questTextLoaded) cs.run(cs.c.questpgr.stinky_nemesis(null));
+    // Not restorable: the Lua callbacks (they exist only in the tutorial), the tutorial hooks'
+    // nhcore_call_available (a file static), planeBubbleTraversal (a function static) and the
+    // tutorial record (see tutorialState).
+}
+
+/** Copy a JS string into the char array at p + off. */
+const putStr = (cs, p, off, s) => cs.cptr.strcpy(cs.at(p, off), cs.cptr.lit(s));
+/** A new C string (NetHack's dupstr()); null stays NULL. */
+const newStr = (cs, s) => (s == null ? null : cs.cptr.lit(s));
+/** Store `width` bits of v at bit `shift` of the byte at p + off. */
+const putBits = (cs, p, off, shift, width, v) => cs.cptr.stBits(cs.at(p, off), shift, width, 0, Number(v));
+/** Link freshly allocated C structs in order through the pointer at nextOff; returns the head. */
+function linkChain(cs, nodes, nextOff) {
+    nodes.forEach((n, i) => cs.setPtr(n, nextOff, nodes[i + 1] ?? null));
+    return nodes[0] ?? null;
+}
+/** Point the d_level at p to "level:<ledger>" (ledger_to_dnum / ledger_to_dlev). */
+function putLevel(cs, p, id) {
+    const ledger = Number(id.split(':')[1]);
+    cs.setI16(p, 0, cs.run(cs.c.dungeon.ledger_to_dnum(ledger)));
+    cs.setI16(p, 2, cs.run(cs.c.dungeon.ledger_to_dlev(ledger)));
+}
+/** d_flags from a record's booleans (bit layout as dFlags()). */
+const packFlags = (f, alignment) => (f.town ? 1 : 0) | (f.hellish ? 2 : 0) | (f.mazeLike ? 4 : 0) | (f.rogueLike ? 8 : 0)
+    | (ALIGNMENTS.indexOf(alignment) << 4) | (f.unconnected ? 0x80 : 0);
+
+function restoreLayout(cs, d, overview) {
+    const { FLD, decl: { svd, svb, svs, svn, svl, svm, svi } } = cs;
+    const dungeonCount = cs.i32(svn, 0), names = [];
+    const generated = d.generatedLevels ?? {};
+    for (let dnum = 0; dnum < dungeonCount; dnum++) {
+        const p = dungeonAt(cs, dnum), name = cs.cstr(p), rec = d.dungeons[name];
+        names.push(name);
+        putStr(cs, p, FLD.dungeon_proto, rec.prototype);
+        putStr(cs, p, FLD.dungeon_fill_lvl, rec.fillLevel);
+        putStr(cs, p, FLD.dungeon_themerms, rec.themedRooms);
+        cs.setI8(p, FLD.dungeon_boneid, rec.bonesKey.charCodeAt(0) || 0);
+        cs.setI8(p, FLD.dungeon_flags, packFlags(rec, rec.alignment));
+        cs.setI16(p, FLD.dungeon_entry_lev, rec.entryLevelNumber);
+        cs.setI16(p, FLD.dungeon_num_dunlevs, rec.levelCount);
+        cs.setI16(p, FLD.dungeon_dunlev_ureached, rec.reachedLevelNumber);
+        cs.setI32(p, FLD.dungeon_ledger_start, rec.ledgerStart);
+        cs.setI32(p, FLD.dungeon_depth_start, rec.depthStart);
+        restoreThemedRooms(cs, dnum, rec.themedRoomsAlignmentOrder ?? null);
+        // level_info[]: VISITED and LFILE_EXISTS from the generated-level records
+        for (let ledger = rec.ledgerStart + 1; ledger <= rec.ledgerStart + rec.levelCount; ledger++) {
+            const at = FLD.instance_globals_saved_l_level_info + ledger, lev = generated[`level:${ledger}`];
+            const info = cs.u8(svl, at) & ~(VISITED | LFILE_EXISTS);
+            cs.setI8(svl, at, info | (lev?.visited ? VISITED : 0) | (lev?.partExists ? LFILE_EXISTS : 0));
+        }
+    }
+
+    // svb.branches, rebuilt in branchOrder; an unplaced end gets the placeholder dnum n_dgns
+    const branchNodes = new Map();
+    for (const id of d.branchOrder ?? []) {
+        const rec = d.branches[id], b = cs.cptr.malloc(FLD.branch_end1_up + 8);
+        cs.setI32(b, FLD.branch_id, Number(id.split(':')[1]));
+        cs.setI32(b, FLD.branch_type, BRANCH_TYPES.indexOf(rec.type));
+        for (const [end, off] of [[rec.endpointA, FLD.branch_end1], [rec.endpointB, FLD.branch_end2]]) {
+            if (end.kind === 'level') putLevel(cs, cs.at(b, off), end.level);
+            else cs.setI16(b, off, dungeonCount);
+        }
+        cs.setI8(b, FLD.branch_end1_up, rec.endOrientation === 'endpoint A upward' ? 1 : 0);
+        branchNodes.set(id, b);
+    }
+    cs.setPtr(svb, 0, linkChain(cs, [...branchNodes.values()], 0));
+
+    // svs.sp_levchn, rebuilt in specialLevelOrder
+    cs.setPtr(svs, FLD.instance_globals_saved_s_sp_levchn, linkChain(cs, (d.specialLevelOrder ?? []).map((id) => {
+        const rec = d.specialLevels[id], s = cs.cptr.malloc(FLD.s_level_flags + 8);
+        putLevel(cs, cs.at(s, FLD.s_level_dlevel), rec.level);
+        putStr(cs, s, FLD.s_level_proto, rec.key);
+        cs.setI8(s, FLD.s_level_boneid, rec.bonesKey.charCodeAt(0) || 0);
+        cs.setI8(s, FLD.s_level_rndlevs, rec.variantCount);
+        cs.setI8(s, FLD.s_level_flags, packFlags(rec.flags, rec.alignment));
+        return s;
+    }), 0));
+
+    // svd.dungeon_topology: the anchors ({0, 0} when unassigned) and the named dungeons' numbers
+    const topology = cs.at(svd, FLD.instance_globals_saved_d_dungeon_topology);
+    for (const [anchor, name] of Object.entries(ANCHORS)) {
+        const lev = cs.at(topology, FLD[`dgn_topology_d_${name}_level`] ?? 0), id = d.levelAnchors[anchor];
+        if (id) putLevel(cs, lev, id);
+        else cs.setI32(lev, 0, 0);
+    }
+    for (const [name, key] of [['mines', 'minesDungeon'], ['quest', 'questDungeon'], ['sokoban', 'sokobanDungeon'],
+        ['tutorial', 'tutorialDungeon'], ['tower', 'towerDungeon']]) {
+        cs.setI16(topology, FLD[`dgn_topology_d_${name}_dnum`], names.indexOf(d[key]));
+    }
+    const [invX, invY] = d.invocationPosition ?? [0, 0];
+    cs.setI16(svi, 0, invX);
+    cs.setI16(svi, 2, invY);
+
+    // svm.mapseenchn, rebuilt in init_mapseen()'s order: by dungeon number, then level number
+    const levelOf = (id) => { const p = cs.cptr.malloc(4); putLevel(cs, p, id); return [cs.i16(p), cs.i16(p, 2)]; };
+    const memories = Object.values(overview).map((m) => [levelOf(m.level), m])
+        .sort(([[d1, l1]], [[d2, l2]]) => d1 - d2 || l1 - l2);
+    cs.setPtr(svm, 0, linkChain(cs, memories.map(([[dnum, dlevel], m]) => {
+        const p = cs.cptr.malloc(FLD.mapseen_final_resting_place + 8), f = m.features;
+        cs.setI16(p, FLD.mapseen_lev, dnum);
+        cs.setI16(p, FLD.mapseen_lev + 2, dlevel);
+        const shop = f.shopType == null ? 0 : f.shopType === 'untended' ? cs.NHC.SHOPBASE - 1 : cs.NHC.SHOPBASE + SHOP_TYPES.indexOf(f.shopType);
+        const feat = FEATURES.reduce((v, name, i) => v | (f[name] << (2 * i)), 0)
+            | ((f.altarAlignment ? ALIGNMENTS.indexOf(f.altarAlignment) : 0) << 22) | (shop << 24);
+        cs.setI32(p, FLD.mapseen_feat, feat);
+        cs.setI16(p, FLD.mapseen_flags, LEVEL_FLAGS.reduce((v, name, i) => v | ((m.flags[name] ? 1 : 0) << i), 0));
+        cs.setPtr(p, FLD.mapseen_custom, newStr(cs, m.customName ?? null));
+        cs.setI32(p, FLD.mapseen_custom_lth, m.customName?.length ?? 0);
+        for (const r of m.rooms ?? []) {
+            cs.setI8(p, FLD.mapseen_msrooms + 4 * Number(r.room.split(':')[1]), (r.seen ? 1 : 0) | (r.untended ? 2 : 0));
+        }
+        cs.setPtr(p, FLD.mapseen_br, m.knownBranch ? branchNodes.get(m.knownBranch) : null);
+        cs.setPtr(p, FLD.mapseen_final_resting_place, linkChain(cs, (m.finalRestingPlaces ?? []).map((c) => {
+            const e = cs.cptr.malloc(FLD.cemetery_bonesknown + 8);
+            putStr(cs, e, FLD.cemetery_who, c.who);
+            putStr(cs, e, FLD.cemetery_how, c.deathReason);
+            putStr(cs, e, FLD.cemetery_when, c.deathDatetime);
+            cs.setI16(e, FLD.cemetery_frpx, c.position[0]);
+            cs.setI16(e, FLD.cemetery_frpy, c.position[1]);
+            cs.setI8(e, FLD.cemetery_bonesknown, c.known ? 1 : 0);
+            return e;
+        }), 0));
+        return p;
+    }), 0));
+}
+
+/**
+ * Make gl.luathemes[dnum] agree with the record: drop a state the record does
+ * not have (nhl_done()), or write the saved order into its `align` table.
+ * A state the record has but the booted game lacks cannot be made without
+ * drawing nhlib.lua's shuffle numbers, so it is left for the next level.
+ */
+function restoreThemedRooms(cs, dnum, order) {
+    const at = cs.FLD.instance_globals_l_luathemes + 8 * dnum, L = cs.ptr(cs.decl.gl, at), lua = cs.c.lapi;
+    if (!L) return;
+    if (!order) {
+        cs.run(cs.c.nhlua.nhl_done(L));
+        cs.setPtr(cs.decl.gl, at, null);
+        return;
+    }
+    const luaNames = Object.fromEntries(Object.entries(LUA_ALIGNMENTS).map(([k, v]) => [v, k]));
+    cs.run(lua.lua_getglobal(L, cs.cptr.lit('align')));
+    order.forEach((alignment, i) => {
+        cs.run(lua.lua_pushstring(L, cs.cptr.lit(luaNames[alignment])));
+        cs.run(lua.lua_rawseti(L, -2, BigInt(i + 1)));
+    });
+    cs.run(lua.lua_settop(L, -2));
+}
+
+function restoreKnowledge(cs, keys, k, overlays) {
+    const { FLD, NHC, decl: { svd, svb, gf, c_obj_colors } } = cs;
+    // svd.disco: each discovery in its class's block, from bases[class] on (discover_object())
+    const used = {};
+    for (let i = 0; i < NHC.NUM_OBJECTS; i++) cs.setI16(svd, FLD.instance_globals_saved_d_disco + 2 * i, 0);
+    for (const key of k.objectDiscoveries ?? []) {
+        const otyp = keys.objects.get(key), cls = cs.i8(cs.objclass(otyp), FLD.objclass_oc_class);
+        const slot = cs.i32(svb, FLD.instance_globals_saved_b_bases + 4 * cls) + (used[cls] = (used[cls] ?? -1) + 1);
+        cs.setI16(svd, FLD.instance_globals_saved_d_disco + 2 * slot, otyp);
+    }
+
+    const colors = [...Array(16).keys()].map((c) => (c === 8 ? 'no color' : cs.cstr(cs.ptr(c_obj_colors, 8 * c))));
+    const materials = [...Array(22).keys()].map((m) => materialKey(cs, m)); // materialnm[]
+    for (const [key, otyp] of keys.objects) {
+        const oc = cs.objclass(otyp), def = overlays.objectDefinitions[key] ?? overlays.appearanceDefinitions?.[key];
+        cs.setI16(oc, FLD.objclass_oc_descr_idx, def.descriptionSource ? keys.objects.get(def.descriptionSource) : otyp);
+        cs.setI8(oc, FLD.objclass_oc_color, colors.indexOf(def.color));
+        putBits(cs, oc, FLD.objclass_oc_material, 3, 5, materials.indexOf(def.material));
+        putBits(cs, oc, FLD.objclass_oc_tough, 1, 1, def.tough ? 1 : 0);
+        const known = k.objectTypeKnowledge[key];
+        if (!known) continue; // an appearance-only slot
+        cs.setI16(oc, FLD.objclass_oc_prob, def.generationProbability);
+        const kind = directionKind(cs, oc), dir = def.directionBehavior;
+        if (kind === 'zap') putBits(cs, oc, FLD.objclass_oc_dir, 0, 3, ZAP_STYLES.indexOf(dir));
+        if (kind === 'strike') putBits(cs, oc, FLD.objclass_oc_dir, 0, 3, STRIKE_MODES.reduce((v, m, i) => v | (dir.includes(m) ? 1 << i : 0), 0));
+        putBits(cs, oc, FLD.objclass_oc_name_known, 0, 1, known.nameKnown ? 1 : 0);
+        putBits(cs, oc, FLD.objclass_oc_encountered, 3, 1, known.encountered ? 1 : 0);
+        cs.setPtr(oc, FLD.objclass_oc_uname, newStr(cs, known.userName ?? null));
+        // an unseen price range is the reversed sentinel min ~0UL, max 0 (shk.c)
+        cs.setI64(oc, FLD.objclass_oc_sell_minseen, known.sellPriceMinimumSeen ?? -1);
+        cs.setI64(oc, FLD.objclass_oc_sell_maxseen, known.sellPriceMaximumSeen ?? 0);
+        cs.setI64(oc, FLD.objclass_oc_buy_minseen, known.buyPriceMinimumSeen ?? -1);
+        cs.setI64(oc, FLD.objclass_oc_buy_maxseen, known.buyPriceMaximumSeen ?? 0);
+    }
+
+    // gf.ffruit, rebuilt in record order
+    cs.setPtr(gf, FLD.instance_globals_f_ffruit, linkChain(cs, (overlays.fruits ?? []).map((f) => {
+        const p = cs.cptr.malloc(FLD.sizeof_fruit);
+        putStr(cs, p, 0, f.name);
+        cs.setI32(p, FLD.fruit_fid, Number(f.id.split(':')[1]));
+        return p;
+    }), FLD.fruit_nextf));
+}
+
+function restoreProgress(cs, keys, p, eggs = {}) {
+    const { FLD, NHC, decl: { svq, svm, svo, go, svt, svk } } = cs;
+    const q = p.quest, gender = (g) => GENDERS.indexOf(g);
+    let bits = Object.entries(QUEST_FLAGS).reduce((v, [name, at]) => v | ((q[name] ? 1 : 0) << at), 0);
+    bits |= (q.readinessRejections << 2) | (q.goalVisits << 11)
+        | (gender(q.leaderGender) << 21) | (gender(q.nemesisGender) << 23) | (gender(q.deityGender) << 25);
+    cs.setI32(svq, 0, bits);
+    cs.setI32(svq, FLD.q_score_leader_m_id, q.leader ? Number(q.leader.split(':')[1]) : 0);
+
+    const { artiexist, artidisco } = artifactTables(cs);
+    const artifactNumber = new Map();
+    for (let a = 1; a <= NHC.NROFARTIFACTS; a++) artifactNumber.set(cs.cstr(cs.c.artifact.artiname(a)), a);
+    for (const [name, a] of artifactNumber) {
+        const flags = p.artifacts[name] ?? {};
+        cs.setI16(artiexist, 4 * a, ARTIFACT_FLAGS.reduce((v, f, i) => v | ((flags[f] ? 1 : 0) << i), 0));
+        cs.setI16(artidisco, 2 * (a - 1), artifactNumber.get(p.artifactDiscoveryOrder?.[a - 1]) ?? 0);
+    }
+
+    // mvitals[]: G_KNOWN (0x04) is not saved, so the booted value stays
+    for (const [key, v] of Object.entries(p.monsterVitality)) {
+        const mv = cs.at(svm, FLD.instance_globals_saved_m_mvitals + 4 * keys.monsters.get(key));
+        cs.setI8(mv, 0, v.born);
+        cs.setI8(mv, FLD.mvitals_died, v.died);
+        cs.setI8(mv, FLD.mvitals_mvflags, (cs.u8(mv, FLD.mvitals_mvflags) & 0x04)
+            | (v.extinct ? 0x01 : 0) | (v.genocided ? 0x02 : 0) | (eggs[key] ? 0x08 : 0)); // G_EXTINCT, G_GENOD, MV_KNOWS_EGG
+        putBits(cs, mv, FLD.mvitals_seen_close, 0, 1, v.seenClose ? 1 : 0);
+        putBits(cs, mv, FLD.mvitals_photographed, 1, 1, v.photographed ? 1 : 0);
+    }
+
+    // a loaded oracle list (an empty one is left as the boot has it: not yet loaded)
+    const oracles = p.remainingOracles ?? [];
+    if (oracles.length) {
+        const loc = cs.cptr.malloc(8 * oracles.length);
+        oracles.forEach((key, i) => cs.setI64(loc, 8 * i, ORACLE_OFFSETS[key === 'scornful oracle' ? 0 : Number(key.split(' ')[1])]));
+        cs.setPtr(svo, FLD.instance_globals_saved_o_oracle_loc, loc);
+        cs.setI32(svo, 0, oracles.length);
+        cs.setI32(go, FLD.instance_globals_o_oracle_flg, 1);
+    }
+    putStr(cs, svt, 0, p.castleTune);
+
+    // svk.killer and its chain of delayed killers
+    const properties = Object.fromEntries(Object.entries(killerProperties(NHC)).map(([id, key]) => [key, Number(id)]));
+    const putKiller = (k, rec) => {
+        cs.setI32(k, FLD.kinfo_format, KILLER_FORMATS.indexOf(rec?.format ?? 'killed by an'));
+        putStr(cs, k, FLD.kinfo_name, rec?.name ?? '');
+    };
+    putKiller(svk, p.immediateKiller);
+    cs.setPtr(svk, 0, linkChain(cs, (p.delayedKillers ?? []).map((rec) => {
+        const k = cs.cptr.malloc(FLD.kinfo_name + 256); // struct kinfo
+        cs.setI32(k, FLD.kinfo_id, properties[rec.property]);
+        putKiller(k, rec);
+        return k;
+    }), 0));
+}

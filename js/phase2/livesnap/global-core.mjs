@@ -12,11 +12,11 @@
 
 import { isaac64_init } from '../../isaac64.js';
 import { monsterKey } from './monsters.mjs';
-import { objectKey } from './objects.mjs';
+import { objectKey, objectType } from './objects.mjs';
 import { currentLedger } from './level.mjs';
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['dungeon', 'cmd', 'botl', 'role', 'wintty', 'topl'];
+export const C_MODULES = ['dungeon', 'cmd', 'botl', 'role', 'wintty', 'topl', 'pline', 'nhlua'];
 
 /** A struct field's byte offset; nhfield.js leaves out fields at offset 0. */
 const at = (cs, name) => cs.FLD[name] ?? 0;
@@ -71,23 +71,28 @@ function rngStream(ctx) {
 }
 
 /**
- * rnd.c's rnglist[] (core, then display) is module-private, but init_isaac64()
+ * The live core and display ISAAC64 contexts. rnd.c's rnglist[] is module-private, but init_isaac64()
  * stores each stream's context as a pointer, so the contexts sit in cptr's
  * pointer registry, which fromAddr() reads by id (2^40 + index): the first two
  * ISAAC64 contexts there are core and display, made by init_random(rn2) and
  * init_random(rn2_on_display_rng) (options.c) and never replaced
  * (reseed_random() is a no-op without a strong seed).
  */
-export function rngState({ cs, session }) {
+function rngContexts(cs) {
     const found = [];
     for (let i = 0; found.length < 2; i++) {
         const v = cs.cptr.fromAddr(2n ** 40n + BigInt(i));
         if (typeof v === 'bigint') throw new Error('livesnap: ISAAC64 streams not found');
         if (v?.m?.length === 256 && v.r) found.push(v);
     }
+    return found;
+}
+
+export function rngState({ cs, session }) {
+    const [core, display] = rngContexts(cs);
     return {
-        core: rngStream(found[0]),
-        display: rngStream(found[1]),
+        core: rngStream(core),
+        display: rngStream(display),
         lua: rngStream(isaac64_init(seedBytes(session.config.seed))), // reserved: fresh, never drawn from
     };
 }
@@ -157,6 +162,22 @@ const A11Y_BOOLEANS = {
     accessibleMessages: 'accessiblemsg', announceMonsterSpots: 'mon_notices',
     announceMonsterMovement: 'mon_movement', announceMapChanges: 'glyph_updates',
 };
+const VANQUISHED_SORTS = ['traditional monster level', 'monster difficulty', 'alphabetical with uniques separate',
+    'alphabetical with uniques intermixed', 'monster class high-to-low', 'monster class low-to-high',
+    'count high-to-low', 'count low-to-high']; // flags.vanq_sortmode 0..7
+const DISCOVERY_SORTS = ['discovery order', 'loot order', 'alphabetical within class', 'alphabetical across classes'];
+const DISCOVERY_SORT_CHARS = 'osca'; // flags.discosort
+const LOOT_SORTS = ['none', 'loot', 'full'];
+const LOOT_SORT_CHARS = 'nlf'; // flags.sortloot
+const MENU_STYLES = ['traditional', 'combination', 'full', 'partial']; // MENU_TRADITIONAL ..
+const RUN_DISPLAY_MODES = ['teleport', 'run', 'walk', 'crawl']; // RUN_TPORT ..
+/** iflags.num_pad * 2 + iflags.num_pad_mode (bit 1: y/z swap or PC compatibility, bit 2: phone) */
+const DIRECTION_LAYOUTS = ['vi', 'vi with y-z swap', 'numeric keypad', 'numeric keypad with pc compatibility',
+    'phone keypad', 'phone keypad with pc compatibility'];
+const MENU_INVERT_MODES = ['toggle every row', 'skip protected rows when selecting', 'never toggle protected rows'];
+const PREVMSG_WINDOWS = ['single message', 'combination', 'full history', 'reversed history'];
+const PREVMSG_CHARS = 'scfr'; // iflags.prevmsg_window
+const DISCLOSURE_KINDS = ['inventory', 'attributes', 'vanquished', 'genocided', 'conduct', 'overview'];
 /** flags.end_disclose characters (decl.c disclosure_options "iavgco" order) as DisclosurePolicy values. */
 const DISCLOSURE = { '-': 'never', '+': 'always', y: 'prompt yes', n: 'prompt no', '#': 'always choose order', '?': 'prompt choose order' };
 /** plinemsg_type.msgtype (MSGTYP_NORMAL, NOREP, NOSHOW, STOP) as MessageRule actions. */
@@ -190,29 +211,21 @@ export function gameplayFlags({ cs }) {
         scoreListAround: i32('flag_end_around'),
         messageHistoryLimit: cs.u32(iflags, FLD.instance_flags_msg_history),
         pickupBurden: burdenKey(cs, i32('flag_pickup_burden')),
-        vanquishedSort: ['traditional monster level', 'monster difficulty', 'alphabetical with uniques separate',
-            'alphabetical with uniques intermixed', 'monster class high-to-low', 'monster class low-to-high',
-            'count high-to-low', 'count low-to-high'][cs.u8(flags, FLD.flag_vanq_sortmode)],
+        vanquishedSort: VANQUISHED_SORTS[cs.u8(flags, FLD.flag_vanq_sortmode)],
         // flags.pantheon: index of the role whose gods the hero has
         selectedPantheon: cs.strField(cs.elem(cs.c.role.roles, i32('flag_pantheon'), FLD.sizeof_Role), 0).toLowerCase(),
         suppressAlertsBefore: alert ? `${alert >>> 24}.${(alert >> 16) & 255}.${(alert >> 8) & 255}` : '',
-        discoverySort: ['discovery order', 'loot order', 'alphabetical within class',
-            'alphabetical across classes']['osca'.indexOf(chr(flags, FLD.flag_discosort))],
-        lootSort: ['none', 'loot', 'full']['nlf'.indexOf(chr(flags, FLD.flag_sortloot))],
+        discoverySort: DISCOVERY_SORTS[DISCOVERY_SORT_CHARS.indexOf(chr(flags, FLD.flag_discosort))],
+        lootSort: LOOT_SORTS[LOOT_SORT_CHARS.indexOf(chr(flags, FLD.flag_sortloot))],
         inventoryClassOrder: classList(FLD.flag_inv_order),
         pickupClasses: classList(FLD.flag_pickup_types),
-        menuStyle: ['traditional', 'combination', 'full', 'partial'][cs.u8(flags, FLD.flag_menu_style)],
+        menuStyle: MENU_STYLES[cs.u8(flags, FLD.flag_menu_style)],
         lootLetterStyle: cs.u8(flags, FLD.flag_lootabc) ? 'a/b/c' : 'object/inventory/both',
-        runDisplayMode: ['teleport', 'run', 'walk', 'crawl'][i32('flag_runmode')],
-        disclosurePolicy: Object.fromEntries(['inventory', 'attributes', 'vanquished', 'genocided', 'conduct', 'overview']
-            .map((k, i) => [k, DISCLOSURE[disclose[i]] ?? 'prompt no'])),
-        // number_pad: iflags.num_pad, and num_pad_mode bits 1 (y/z swap, or PC compatibility) and 2 (phone)
-        directionKeyLayout: ['vi', 'vi with y-z swap', 'numeric keypad', 'numeric keypad with pc compatibility',
-            'phone keypad', 'phone keypad with pc compatibility'][numPad * 2 + numPadMode],
-        menuInvertBehavior: ['toggle every row', 'skip protected rows when selecting',
-            'never toggle protected rows'][cs.i32(iflags, FLD.instance_flags_menuinvertmode)],
-        previousMessageDisplay: ['single message', 'combination', 'full history',
-            'reversed history']['scfr'.indexOf(chr(iflags, FLD.instance_flags_prevmsg_window))],
+        runDisplayMode: RUN_DISPLAY_MODES[i32('flag_runmode')],
+        disclosurePolicy: Object.fromEntries(DISCLOSURE_KINDS.map((k, i) => [k, DISCLOSURE[disclose[i]] ?? 'prompt no'])),
+        directionKeyLayout: DIRECTION_LAYOUTS[numPad * 2 + numPadMode],
+        menuInvertBehavior: MENU_INVERT_MODES[cs.i32(iflags, FLD.instance_flags_menuinvertmode)],
+        previousMessageDisplay: PREVMSG_WINDOWS[PREVMSG_CHARS.indexOf(chr(iflags, FLD.instance_flags_prevmsg_window))],
         // ga.apelist, newest rule first as add_autopickup_exception() links them: the test order
         autopickupExceptions: [...cs.chain(cs.ptr(decl.ga, FLD.instance_globals_a_apelist), FLD.autopickup_exception_next)]
             .map((ape) => ({
@@ -299,6 +312,11 @@ function objectRef(cs, obj, ledger) {
     return { $ref: `${global ? '' : `level:${ledger}`}#/entities/objects/object:${cs.u32(obj, F.obj_o_id)}` };
 }
 
+/** context.run values as runMode keys (4..7, the old rush variants, are unused in 5.0). */
+const RUN_MODES = { 0: 'none', 1: 'run past interest', 2: 'rush straight', 3: 'rush to interest', 8: 'automatic travel' };
+/** context.engraving.type: engrave.h DUST 1 .. HEADSTONE 6, 0 when not engraving. */
+const ENGRAVING_TYPES = ['none', 'dust', 'engraving', 'burn', 'mark', 'blood', 'headstone'];
+
 /** context.warntype masks (M2_* bits) as migrationTrait keys, in bit order. */
 const WARN_TRAITS = [[2, 'undead'], [4, 'werecreature'], [8, 'human'], [16, 'elf'], [32, 'dwarf'],
     [64, 'gnome'], [128, 'orc'], [256, 'demon'], [8192, 'giant']];
@@ -342,7 +360,7 @@ export function commandContext(ctx) {
 
     return {
         wizardCount: cs.i32(c, F.context_info_no_of_wizards),
-        runMode: { 0: 'none', 1: 'run past interest', 2: 'rush straight', 3: 'rush to interest', 8: 'automatic travel' }[cs.u32(c, F.context_info_run)],
+        runMode: RUN_MODES[cs.u32(c, F.context_info_run)],
         startingPet: idOrNull('monster', cs.u32(c, F.context_info_startingpet_mid)),
         startingPetSpecies: petType >= 0 ? monsterKey(cs, petType) : null,
         currentFruit: idOrNull('fruit', cs.i32(c, F.context_info_current_fruit)),
@@ -407,8 +425,7 @@ export function commandContext(ctx) {
             text: cs.cstr(engr, 0),
             nextCharacterIndex: nextc ? nextc.off - engr.off : 0,
             stylus: ref(cs.ptr(engr, F.engrave_info_stylus)),
-            // engrave.h DUST 1 .. HEADSTONE 6, 0 when not engraving
-            type: ['none', 'dust', 'engraving', 'burn', 'mark', 'blood', 'headstone'][cs.i8(engr, F.engrave_info_type)],
+            type: ENGRAVING_TYPES[cs.i8(engr, F.engrave_info_type)],
             position: coordAt(cs, engr, F.engrave_info_pos),
             actionCount: cs.i32(engr, F.engrave_info_actionct),
         },
@@ -508,6 +525,11 @@ const LOG_ATTRIBUTES = ['wish', 'achievement', 'unique monster', 'divine gift', 
     'artifact', 'genocide', 'killed pet', 'alignment', 'ascension dump', 'game dump', 'minor achievement',
     'spoiler', 'dump only', 'debug'];
 
+/** iflags.last_msg: PLNMSG_UNKNOWN 0 .. PLNMSG_enum 12, as lastMessageKind keys. */
+const MESSAGE_KINDS = ['none', 'one item here', 'tower of flame', 'caught in explosion', 'enveloped in gas',
+    'object glows', 'object name only', 'okay do not die', 'back on ground', 'growl', 'hide under',
+    'monster removes item', 'not a specific message'];
+
 export function historyState({ cs }) {
     const { decl, FLD: F } = cs;
     const gameLog = [...cs.chain(cs.ptr(decl.gg, F.instance_globals_g_gamelog), F.gamelog_line_next)].map((g) => {
@@ -539,10 +561,7 @@ export function historyState({ cs }) {
         messageRecallOffset: (next - Number(cs.i64(win, F.WinDesc_maxcol)) + rows) % rows,
         oldestAtNextWrite: !!slot(0),
         repeatSuppressionMessage: cs.cstr(decl.gp, F.instance_globals_p_prevmsg),
-        // iflags.last_msg: PLNMSG_UNKNOWN 0 .. PLNMSG_enum 12
-        lastMessageKind: ['none', 'one item here', 'tower of flame', 'caught in explosion', 'enveloped in gas',
-            'object glows', 'object name only', 'okay do not die', 'back on ground', 'growl', 'hide under',
-            'monster removes item', 'not a specific message'][lastMsg],
+        lastMessageKind: MESSAGE_KINDS[lastMsg],
         lastHidingMonster: idOrNull('monster', cs.u32(decl.gl, F.instance_globals_l_last_hider)),
         versionInformationInitialized: cs.u8(decl.gl, F.instance_globals_l_lua_ver) !== 0, // get_lua_version() cache
         simpleOptionsHelpEnabled: cs.u8(decl.gs, F.instance_globals_s_simple_options_help) !== 0,
@@ -575,8 +594,326 @@ function wishHistory(cs, gameLog) {
 }
 
 // ---- import (import.mjs) -------------------------------------------------------
+//
+// The inverses of the readers above, from records whose schema defaults may be
+// elided (hence the `?? default`s). Options a game cannot change without its
+// rc file (msghistory, autopickup exceptions, MSGTYPE rules, key bindings,
+// pettype, role and race) come from the record's rc, which import boots with.
+
+const setBool = (cs, p, off, v) => cs.setI8(p, off, v ? 1 : 0);
+/** Set bit n of the byte at p + off (a 1-bit C bitfield). */
+const setBit = (cs, p, off, n, v) => cs.setI8(p, off, (cs.u8(p, off) & ~(1 << n)) | (v ? 1 << n : 0));
+/** strcpy() a JS byte string into the char array at p + off. */
+const setStr = (cs, p, off, s) => cs.cptr.strcpy(cs.at(p, off), cs.cptr.lit(s));
+const setCoord = (cs, p, off, [x, y]) => { cs.setI16(p, off, x); cs.setI16(p, off + 2, y); };
+/** The number of an id or $ref ("object:19", "level:3#/entities/monsters/monster:58"), 0 for null. */
+const idNumber = (id) => (id ? Number(id.split(':').pop()) : 0);
+/** The index i < n whose key keyOf(i) is `key`. */
+const indexOf = (n, keyOf, key) => Array.from({ length: n }, (_, i) => keyOf(i)).indexOf(key);
+const speciesIndex = (cs, key) => (key == null ? cs.NHC.NON_PM : indexOf(cs.NHC.NUMMONS, (i) => monsterKey(cs, i), key));
+const burdenIndex = (cs, key) => indexOf(6, (i) => burdenKey(cs, i), key);
 
 /** Restore everything of global-core's sections but the RNG from ctx.parts.global. */
-export function restoreCore(ctx) {}
-/** Restore the core, display and lua random streams; import's last step. */
-export function restoreRng(ctx) {}
+export function restoreCore(ctx) {
+    const { cs } = ctx;
+    const g = ctx.parts.global;
+    restoreFlags(cs, g.gameplayFlags);
+    restorePlayer(cs, g.player);
+    const { decl, FLD: F } = cs;
+    cs.setI32(decl.svc, at(cs, 'context_info_ident'), Number(g.identity.nextEntity));
+    cs.setI64(decl.svt, F.instance_globals_saved_t_timer_id, g.identity.nextTimer);
+    cs.setI64(decl.gh, F.instance_globals_h_hero_seq, g.identity.heroSequence);
+    cs.setI64(decl.svm, F.instance_globals_saved_m_moves, g.time.moves);
+    decl.ubirthday.v = BigInt(Date.parse(g.time.birthDatetime) / 1000);
+    restoreContext(cs, g.commandContext);
+    restoreHistory(cs, g.history);
+    // nextDungeonBranch is add_branch()'s file-static branch_id; the timer queue is entities.mjs's
+}
+
+function restoreFlags(cs, f) {
+    const { decl: { flags, iflags, a11y }, FLD } = cs;
+    for (const [p, prefix, table] of [[flags, 'flag_', FLAG_BOOLEANS], [iflags, 'instance_flags_', IFLAG_BOOLEANS], [a11y, 'accessibility_data_', A11Y_BOOLEANS]]) {
+        for (const [wire, member] of Object.entries(table)) setBool(cs, p, at(cs, prefix + member), f[wire] ?? wire === 'statusUpdates');
+    }
+    setBool(cs, flags, FLD.flag_nopick_dropped, !f.pickupDropped);
+    const chr = (p, off, chars, i) => cs.setI8(p, off, chars.charCodeAt(i));
+    const classList = (off, keys) => setStr(cs, flags, off, String.fromCharCode(...keys.map((k) => CLASS_KEYS.indexOf(k) + 1)));
+    const [major, minor, patch] = f.suppressAlertsBefore ? f.suppressAlertsBefore.split('.').map(Number) : [0, 0, 0];
+    cs.setI32(flags, FLD.flag_paranoia_bits, Number(f.paranoidConfirmations));
+    cs.setI32(flags, FLD.flag_versinfo, Number(f.versionComponents));
+    cs.setI32(flags, FLD.flag_autounlock, Number(f.autoUnlockActions));
+    cs.setI32(flags, FLD.flag_pile_limit, f.pileLimit);
+    cs.setI32(flags, FLD.flag_end_top, f.scoreListTop);
+    cs.setI32(flags, FLD.flag_end_around, f.scoreListAround);
+    cs.setI32(flags, FLD.flag_pickup_burden, burdenIndex(cs, f.pickupBurden));
+    cs.setI8(flags, FLD.flag_vanq_sortmode, VANQUISHED_SORTS.indexOf(f.vanquishedSort));
+    cs.setI32(flags, FLD.flag_pantheon, indexOf(13, (i) => cs.strField(cs.elem(cs.c.role.roles, i, FLD.sizeof_Role), 0).toLowerCase(), f.selectedPantheon));
+    cs.setI64(flags, FLD.flag_suppress_alert, (major << 24) + (minor << 16) + (patch << 8));
+    chr(flags, FLD.flag_discosort, DISCOVERY_SORT_CHARS, DISCOVERY_SORTS.indexOf(f.discoverySort));
+    chr(flags, FLD.flag_sortloot, LOOT_SORT_CHARS, LOOT_SORTS.indexOf(f.lootSort));
+    classList(FLD.flag_inv_order, f.inventoryClassOrder);
+    classList(FLD.flag_pickup_types, f.pickupClasses ?? []);
+    cs.setI8(flags, FLD.flag_menu_style, MENU_STYLES.indexOf(f.menuStyle));
+    setBool(cs, flags, FLD.flag_lootabc, f.lootLetterStyle === 'a/b/c');
+    cs.setI32(flags, FLD.flag_runmode, RUN_DISPLAY_MODES.indexOf(f.runDisplayMode));
+    const discloseChar = (v) => Object.keys(DISCLOSURE).find((c) => DISCLOSURE[c] === v);
+    setStr(cs, flags, FLD.flag_end_disclose, DISCLOSURE_KINDS.map((k) => discloseChar(f.disclosurePolicy[k])).join(''));
+    cs.setI32(iflags, FLD.instance_flags_menuinvertmode, MENU_INVERT_MODES.indexOf(f.menuInvertBehavior ?? MENU_INVERT_MODES[1]));
+    chr(iflags, FLD.instance_flags_prevmsg_window, PREVMSG_CHARS, PREVMSG_WINDOWS.indexOf(f.previousMessageDisplay ?? PREVMSG_WINDOWS[0]));
+    // number_pad: rebuild the movement keys, as the option's handler does, when it changed
+    const layout = DIRECTION_LAYOUTS.indexOf(f.directionKeyLayout ?? 'vi'), numPad = layout >= 2 ? 1 : 0;
+    if (cs.u8(iflags, FLD.instance_flags_num_pad) !== numPad || cs.u8(iflags, FLD.instance_flags_num_pad_mode) !== layout - 2 * numPad) {
+        cs.setI8(iflags, FLD.instance_flags_num_pad, numPad);
+        cs.setI8(iflags, FLD.instance_flags_num_pad_mode, layout - 2 * numPad);
+        cs.run(cs.c.cmd.reset_commands(0));
+    }
+}
+
+function restorePlayer(cs, p) {
+    const { decl, FLD } = cs;
+    const { genders, aligns } = cs.c.role;
+    const genderIndex = (key) => indexOf(3, (i) => cs.strField(cs.elem(genders, i, FLD.sizeof_Gender), 0), key);
+    setStr(cs, decl.svp, at(cs, 'instance_globals_saved_p_plname'), p.name);
+    setStr(cs, decl.svp, FLD.instance_globals_saved_p_pl_character, p.characterCode);
+    setStr(cs, decl.svp, FLD.instance_globals_saved_p_pl_fruit, p.fruitName);
+    setStr(cs, decl.gd, FLD.instance_globals_d_dogname, p.dogName);
+    setStr(cs, decl.gc, FLD.instance_globals_c_catname, p.catName);
+    setStr(cs, decl.gh, FLD.instance_globals_h_horsename, p.horseName);
+    // the human form's gender; hero.mjs sets flags.female / u.mfemale again for a polymorphed hero
+    cs.setI8(decl.flags, FLD.flag_female, genderIndex(p.gender));
+    setBit(cs, decl.u, FLD.you_mfemale, 3, genderIndex(p.gender));
+    cs.setI32(decl.flags, FLD.flag_initgend, genderIndex(p.initialGender));
+    cs.setI32(decl.flags, FLD.flag_initalign, indexOf(4, (i) => cs.strField(cs.elem(aligns, i, FLD.sizeof_Align), 8), p.alignment));
+}
+
+/** The d_level of a level id, {0, 0} for null (dig_info.level's "none"). */
+function setLevel(cs, p, levelId) {
+    const ledger = idNumber(levelId);
+    cs.setI8(p, 0, ledger ? cs.run(cs.c.dungeon.ledger_to_dnum(ledger)) : 0);
+    cs.setI8(p, cs.FLD.d_level_dlevel, ledger ? cs.run(cs.c.dungeon.ledger_to_dlev(ledger)) : 0);
+}
+
+/** The command context's scalars; its object and monster pointers wait for the entities (restoreContextReferences). */
+function restoreContext(cs, cc) {
+    const { decl, FLD: F } = cs;
+    const c = decl.svc;
+    const sub = (name) => cs.at(c, F[name]);
+    const i64 = (p, name, v) => cs.setI64(p, at(cs, name), v);
+    const bool = (p, name, v) => setBool(cs, p, at(cs, name), v);
+    const traitMask = (keys = []) => WARN_TRAITS.reduce((m, [bit, key]) => (keys.includes(key) ? m | bit : m), 0);
+
+    cs.setI32(c, F.context_info_no_of_wizards, cc.wizardCount);
+    cs.setI32(c, F.context_info_run, Number(Object.keys(RUN_MODES).find((k) => RUN_MODES[k] === (cc.runMode ?? 'none'))));
+    cs.setI32(c, F.context_info_startingpet_mid, idNumber(cc.startingPet));
+    cs.setI32(c, F.context_info_startingpet_typ, speciesIndex(cs, cc.startingPetSpecies));
+    cs.setI32(c, F.context_info_current_fruit, idNumber(cc.currentFruit));
+    cs.setI32(c, F.context_info_mysteryforce, cc.mysteriousForceCounter);
+    cs.setI32(c, F.context_info_rndencode, cc.randomizedEscapeIntroducer);
+    cs.setI32(c, F.context_info_warnlevel, cc.warningLevel);
+    i64(c, 'context_info_next_attrib_check', cc.nextAttributeCheckMove);
+    i64(c, 'context_info_seer_turn', cc.nextClairvoyanceMove);
+    i64(c, 'context_info_snickersnee_turn', cc.lastSnickersneeMove);
+    i64(c, 'context_info_stethoscope_seq', cc.lastStethoscopeMove);
+    i64(c, 'context_info_tips', cc.tipsShown);
+    setStr(cs, c, F.context_info_jingle, cc.jingle);
+    bool(c, 'context_info_travel', cc.travel);
+    bool(c, 'context_info_travel1', cc.firstTravelStep);
+    bool(c, 'context_info_forcefight', cc.forceFight);
+    bool(c, 'context_info_nopick', cc.suppressPickup);
+    bool(c, 'context_info_made_amulet', cc.madeAmulet);
+    bool(c, 'context_info_mon_moving', cc.monstersMoving);
+    bool(c, 'context_info_move', true); // always set at a command boundary
+    bool(c, 'context_info_mv', cc.movementInProgress);
+    bool(c, 'context_info_bypasses', cc.objectBypassesPresent);
+    bool(c, 'context_info_door_opened', cc.doorOpenedThisMonsterTurn);
+    bool(c, 'context_info_resume_wish', cc.resumeWish);
+
+    const dig = sub('context_info_digging'), d = cc.digging;
+    cs.setI32(dig, 0, d.effort);
+    setLevel(cs, cs.at(dig, F.dig_info_level), d.level);
+    setCoord(cs, dig, F.dig_info_pos, d.position);
+    i64(dig, 'dig_info_lastdigtime', d.lastDigMove);
+    bool(dig, 'dig_info_down', d.down);
+    bool(dig, 'dig_info_chew', d.chewing);
+    bool(dig, 'dig_info_warned', d.warned);
+    bool(dig, 'dig_info_quiet', d.quiet);
+
+    const tin = sub('context_info_tin');
+    cs.setI32(tin, F.tin_info_usedtime, cc.tin.usedTurns);
+    cs.setI32(tin, F.tin_info_reqtime, cc.tin.requiredTurns);
+    cs.setI8(sub('context_info_spbook'), F.book_info_delay, cc.spellbook.remainingDelay);
+    const takeoff = sub('context_info_takeoff'), t = cc.takeoff;
+    i64(takeoff, 'takeoff_info_mask', t.remainingMask);
+    i64(takeoff, 'takeoff_info_what', t.currentMask);
+    cs.setI32(takeoff, F.takeoff_info_delay, t.remainingDelay);
+    bool(takeoff, 'takeoff_info_cancelled_don', t.cancelledPuttingOn);
+    setStr(cs, takeoff, F.takeoff_info_disrobing, t.verb);
+    const victual = sub('context_info_victual'), m = cc.meal;
+    cs.setI32(victual, F.victual_info_usedtime, m.usedTurns);
+    cs.setI32(victual, F.victual_info_reqtime, m.requiredTurns);
+    cs.setI32(victual, F.victual_info_nmod, m.nutritionPerTurnCode);
+    [m.couldChoke, m.fullWarningGiven, m.eating, m.resetAtTurnEnd].forEach((v, n) => setBit(cs, victual, F.victual_info_canchoke, n, v));
+    const engr = sub('context_info_engraving'), e = cc.engraving;
+    setStr(cs, engr, 0, e.text);
+    cs.setPtr(engr, F.engrave_info_nextc, e.text ? cs.at(engr, e.nextCharacterIndex) : null);
+    cs.setI8(engr, F.engrave_info_type, ENGRAVING_TYPES.indexOf(e.type));
+    setCoord(cs, engr, F.engrave_info_pos, e.position);
+    cs.setI32(engr, F.engrave_info_actionct, e.actionCount);
+    const warn = sub('context_info_warntype'), w = cc.warningTarget, pm = speciesIndex(cs, w.species);
+    cs.setI64(warn, 0, traitMask(w.objectTraits));
+    cs.setI64(warn, F.warntype_info_polyd, traitMask(w.polymorphedTraits));
+    cs.setPtr(warn, F.warntype_info_species, pm >= 0 ? cs.permonst(pm) : null);
+    cs.setI16(warn, F.warntype_info_speciesidx, pm);
+    const split = sub('context_info_objsplit');
+    cs.setI32(split, 0, idNumber(cc.splitObjects.parent));
+    cs.setI32(split, F.obj_split_child_oid, idNumber(cc.splitObjects.child));
+    const tribute = sub('context_info_tribute');
+    bool(tribute, 'tribute_info_enabled', cc.tribute.enabled);
+    setBit(cs, tribute, F.tribute_info_bookstock, 0, cc.tribute.bookStocked);
+    setBit(cs, tribute, F.tribute_info_Deathnotice, 1, cc.tribute.deathNoticed);
+    const novel = sub('context_info_novel');
+    cs.setI32(novel, 0, idNumber(cc.novel.object));
+    cs.setI32(novel, F.novel_tracking_count, cc.novel.passageCount);
+    (cc.novel.passageIndices ?? []).forEach((v, i) => cs.setI8(novel, F.novel_tracking_pasg + i, v));
+    const achieve = sub('context_info_achieveo'), a = cc.achievementTracking;
+    for (const [oidOff, otypOff, id, type] of [[0, F.achievement_tracking_mines_prize_otyp, a.minesPrize, a.minesPrizeType],
+        [F.achievement_tracking_soko_prize_oid, F.achievement_tracking_soko_prize_otyp, a.sokobanPrize, a.sokobanPrizeType],
+        [8, 16, a.castlePrize, a.castlePrizeType]]) {
+        cs.setI32(achieve, oidOff, idNumber(id));
+        cs.setI16(achieve, otypOff, type ? objectType(cs, type) : 0);
+    }
+    bool(achieve, 'achievement_tracking_minetn_reached', a.minetownReached);
+    const lifelist = sub('context_info_lifelist');
+    i64(lifelist, 'lifelists_total_seen_upclose', cc.lifeLists.seenUpClose);
+    i64(lifelist, 'lifelists_total_photographed', cc.lifeLists.photographed);
+
+    // the do-again queue, rebuilt with cmdq_add_*() (cmd.c)
+    const { cmd } = cs.c, Q = cs.NHC.CQ_REPEAT;
+    cmd.cmdq_clear(Q);
+    for (const q of cc.repeatCommand ?? []) {
+        const ec = () => {
+            for (let i = 0; ; i++) {
+                const p = cs.elem(cmd.extcmdlist, i, F.sizeof_ext_func_tab);
+                if (cs.strField(p, F.ext_func_tab_ef_txt) === q.command) return cs.ptr(p, F.ext_func_tab_ef_funct);
+            }
+        };
+        cs.run(q.kind === 'key' ? cmd.cmdq_add_key(Q, q.character.charCodeAt(0))
+            : q.kind === 'command' ? cmd.cmdq_add_ec(Q, ec())
+                : q.kind === 'direction' ? cmd.cmdq_add_dir(Q, q.direction.dx, q.direction.dy, q.direction.dz)
+                    : q.kind === 'user input' ? cmd.cmdq_add_userinput(Q) : cmd.cmdq_add_int(Q, q.value));
+    }
+
+    cs.setI32(decl.gb, F.instance_globals_b_bldrpush_oid, idNumber(cc.lastPushedBoulder));
+    cs.setI64(decl.gb, F.instance_globals_b_bldrpushtime, cc.lastBoulderPushMessageMove);
+    cs.setI64(decl.gn, F.instance_globals_n_noisetime, cc.lastMonsterCombatNoiseMove);
+    setBool(cs, decl.gf, F.instance_globals_f_far_noise, cc.lastMonsterCombatNoiseWasFar);
+    cs.setI64(decl.gw, F.instance_globals_w_wailmsg, cc.lastWarningWailMove);
+    cs.setI64(decl.gf, F.instance_globals_f_followmsg, cc.lastShopkeeperFollowMessageMove);
+    setCoord(cs, decl.gb, F.instance_globals_b_bhitpos, cc.lastHitPosition ?? [0, 0]);
+    setBool(cs, decl.gd, F.instance_globals_d_disintegested, cc.lastMonsterCorpseDestroyed);
+    setBool(cs, decl.iflags, F.instance_flags_defer_decor, cc.deferredDecorPending);
+    cs.setI32(decl.go, F.instance_globals_o_oldcap, burdenIndex(cs, cc.lastReportedBurden ?? 'unencumbered'));
+    cs.setI32(decl.gl, F.instance_globals_l_lastinvnr, cc.inventoryLetterCursor ?? 51);
+    setCoord(cs, decl.iflags, F.instance_flags_travelcc, cc.rememberedTravelTarget ?? [0, 0]);
+    cs.setI32(decl.gd, F.instance_globals_d_did_nothing_flag, cc.unsafeWaitWarningCount ?? 0);
+    cs.setI32(decl.ga, F.instance_globals_a_already_found_flag, cc.unsafeSearchWarningCount ?? 0);
+}
+
+/**
+ * The command context's pointers to objects and monsters (the tin, meal and
+ * book in progress, the engraving stylus, the lock target, the polearm
+ * target), which import's entities step creates after restoreCore.
+ */
+function restoreContextReferences({ cs, refs, parts }) {
+    const { decl, FLD: F } = cs;
+    const cc = parts.global.commandContext;
+    const c = decl.svc;
+    const object = (r) => (r ? refs.objects.get(r.$ref.split('/').pop()) : null);
+    /** A pointer field and the saved o_id / m_id beside it. */
+    const link = (p, ptrOff, idOff, r, entity) => {
+        cs.setPtr(p, ptrOff, entity);
+        cs.setI32(p, idOff, idNumber(r?.$ref));
+    };
+    link(cs.at(c, F.context_info_tin), 0, F.tin_info_o_id, cc.tin.object, object(cc.tin.object));
+    link(cs.at(c, F.context_info_spbook), 0, F.book_info_o_id, cc.spellbook.object, object(cc.spellbook.object));
+    link(cs.at(c, F.context_info_victual), 0, F.victual_info_o_id, cc.meal.object, object(cc.meal.object));
+    cs.setPtr(cs.at(c, F.context_info_engraving), F.engrave_info_stylus, object(cc.engraving.stylus));
+    const target = cc.polearm.lastTarget;
+    link(cs.at(c, F.context_info_polearm), 0, F.polearm_info_m_id, target, target ? refs.monsters.get(target.$ref.split('/').pop()) : null);
+
+    // gx.xlock: picktyp is the tool's otyp when picking, 1 (blade) or 0 (blunt) when forcing
+    const x = cs.at(decl.gx, F.instance_globals_x_xlock), lock = cc.lockAttempt;
+    const tool = lock?.method.tool;
+    const door = lock?.door;
+    cs.setPtr(x, 0, door ? cs.elem(cs.at(decl.svl, F.instance_globals_saved_l_level), door[0] * 21 + door[1], F.sizeof_rm) : null);
+    cs.setPtr(x, F.xlock_s_box, object(lock?.box));
+    cs.setI32(x, F.xlock_s_picktyp, tool ? cs.NHC[tool.toUpperCase().replace(' ', '_')] : +(lock?.method.force === 'blade'));
+    cs.setI32(x, F.xlock_s_chance, lock?.successChance ?? 0);
+    cs.setI32(x, F.xlock_s_usedtime, lock?.usedTurns ?? 0);
+    setBool(cs, x, F.xlock_s_magic_key, lock?.magicKey);
+}
+
+function restoreHistory(cs, h) {
+    const { decl, FLD: F } = cs;
+    const { topl } = cs.c;
+    // the game log, appended in order with gamelog_add() (pline.c)
+    cs.setPtr(decl.gg, F.instance_globals_g_gamelog, null);
+    for (const e of h.gameLog ?? []) {
+        const flags = (e.attributes ?? []).reduce((m, k) => m | (1 << LOG_ATTRIBUTES.indexOf(k)), 0);
+        cs.run(cs.c.pline.gamelog_add(BigInt(flags), BigInt(e.move), cs.cptr.lit(e.text)));
+    }
+    // the message ring: empty every slot, then let remember_topl() store each
+    // message (and its move in msg_moves[]) at its slot; when the oldest is at
+    // the next write, it sits at slot 0 and the rest end the ring
+    const win = cs.ptr(cs.c.wintty.wins, 8 * decl.WIN_MESSAGE.v);
+    const rows = Number(cs.i64(win, F.WinDesc_rows));
+    const data = cs.ptr(win, F.WinDesc_data);
+    const toplines = cs.at(decl.gt, F.instance_globals_t_toplines);
+    const setTopline = (m) => {
+        setStr(cs, toplines, 0, m?.text ?? '');
+        topl.toplines_move.v = BigInt(m?.move ?? -1);
+    };
+    for (let i = 0; i < rows; i++) if (cs.ptr(data, 8 * i)) cs.setI8(cs.ptr(data, 8 * i), 0, 0);
+    const messages = h.messages ?? [], n = messages.length, oldest = !!h.oldestAtNextWrite;
+    messages.forEach((m, k) => {
+        cs.setI64(win, F.WinDesc_maxrow, oldest && k ? rows - n + k : k);
+        setTopline(m);
+        cs.run(topl.remember_topl());
+    });
+    const next = oldest ? 0 : n;
+    cs.setI64(win, F.WinDesc_maxrow, next);
+    cs.setI64(win, F.WinDesc_maxcol, (next - (h.messageRecallOffset ?? 0) + rows) % rows);
+    setTopline(h.pendingMessage);
+
+    setStr(cs, decl.gp, F.instance_globals_p_prevmsg, h.repeatSuppressionMessage ?? '');
+    cs.setI32(decl.iflags, F.instance_flags_last_msg, MESSAGE_KINDS.indexOf(h.lastMessageKind ?? 'none'));
+    cs.setI32(decl.gl, F.instance_globals_l_last_hider, idNumber(h.lastHidingMonster));
+    // get_lua_version()'s cache: filling it draws core random numbers, which restoreRng replaces afterwards
+    if (!h.versionInformationInitialized) cs.setI8(decl.gl, F.instance_globals_l_lua_ver, 0);
+    else if (!cs.u8(decl.gl, F.instance_globals_l_lua_ver)) cs.c.nhlua.get_lua_version();
+    setBool(cs, decl.gs, F.instance_globals_s_simple_options_help, h.simpleOptionsHelpEnabled);
+    cs.setI32(decl.gw, 0, h.warningArtifactVisibleMonsterCount ?? 0); // gw.warn_obj_cnt
+    cs.setI32(decl.ga, F.instance_globals_a_A_first_hint, h.autoSelectHintWithoutConfirmationCount ?? 0);
+    cs.setI32(decl.ga, F.instance_globals_a_A_second_hint, h.autoSelectHintWithConfirmationCount ?? 0);
+    cs.setI8(decl.iflags, F.instance_flags_prev_decor,
+        indexOf(37, (i) => cs.strField(cs.c.cmd.levltyp, 8 * i), h.lastMentionedDecor ?? 'stone'));
+    // wishHistory is rebuilt from the game log on export; the other history fields are C statics
+}
+
+/**
+ * Restore the core and display random streams in place in their live ISAAC64
+ * contexts (lua is a reserved, never-drawn stream); import's last step, so it
+ * also links the command context to the entities created since restoreCore.
+ */
+export function restoreRng(ctx) {
+    restoreContextReferences(ctx);
+    const { rng } = ctx.parts.global;
+    const word = (hex) => BigInt(`0x${hex}`);
+    rngContexts(ctx.cs).forEach((live, i) => {
+        const r = rng[['core', 'display'][i]];
+        Object.assign(live, {
+            a: word(r.accumulator), b: word(r.lastResult), c: word(r.counter), n: r.remaining,
+            m: r.memory.map(word), r: r.results.map(word),
+        });
+    });
+}

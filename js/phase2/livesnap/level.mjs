@@ -7,7 +7,7 @@
 // reads as an argument so an off-level export can hand it a restored level.
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['dungeon', 'cmd', 'track', 'drawing'];
+export const C_MODULES = ['dungeon', 'cmd', 'track', 'drawing', 'files', 'save'];
 
 const COLNO = 80, ROWNO = 21;
 
@@ -415,7 +415,274 @@ function waterLevel(cs) {
 
 // ---- import (import.mjs) -------------------------------------------------------
 
+// NHFILE mode bits (sfprocs.h).
+const WRITING = 2, FREEING = 4;
+
+/**
+ * savelev() the live level as ledger `ledger` in `mode`, the way goto_level()
+ * does when the hero leaves it: WRITING|FREEING writes the level file and
+ * clears the live structures, FREEING alone only clears them.
+ */
+function saveLive(cs, ledger, mode) {
+    const nhfp = cs.run(cs.c.files.create_levelfile(ledger, cs.cptr.alloc(256)));
+    if (!nhfp) throw new Error(`level import: cannot create level file ${ledger}`);
+    cs.setI32(nhfp, cs.FLD.NHFILE_mode, mode);
+    cs.run(cs.c.save.savelev(nhfp, ledger));
+    cs.run(cs.c.files.close_nhfile(nhfp));
+}
+
 /** Build a level document's map, rooms, doors and flags in the live level structures. */
-export function restoreLevel(ctx, part) {}
-/** Save the live level to its level file and clear it, as leaving a level does. */
-export async function saveLevelFile(ctx, part) {}
+export function restoreLevel(ctx, part) {
+    const { cs } = ctx, { decl: { u, svl, svr, svn, gn, gd, svd, svu, sve, gm, gr }, FLD: F } = cs;
+    const ledger = part.identity.ledger;
+    // The level's address becomes u.uz, as when the hero is on it (savelev() and its clean-up read it).
+    const uz = cs.at(u, F.you_uz);
+    cs.setI16(uz, 0, cs.run(cs.c.dungeon.ledger_to_dnum(ledger)));
+    cs.setI16(uz, F.d_level_dlevel, cs.run(cs.c.dungeon.ledger_to_dlev(ledger)));
+    // Free whatever level is live now (the boot game's, or the previous one), leaving no file behind;
+    // svl.level_info[ledger].flags (VISITED, LFILE_EXISTS: the dungeon restorer's) are kept as they were.
+    const info = cs.at(svl, F.instance_globals_saved_l_level_info + ledger), infoFlags = cs.u8(info);
+    saveLive(cs, ledger, FREEING);
+    cs.c.files.delete_levelfile(ledger);
+    cs.setI8(info, 0, infoFlags);
+
+    const level = cs.at(svl, F.instance_globals_saved_l_level);
+    restoreMap(cs, part.map, level, svl);
+    restoreFlags(cs, cs.at(level, F.dlevel_t_flags), part.flags);
+    restoreRooms(ctx, svr, part);
+    // svd.doors grows DOORINC (20) entries at a time; doorindex counts the used ones.
+    const doors = part.doors ?? [], alloc = Math.ceil(doors.length / 20) * 20;
+    const doorArray = alloc ? cs.cptr.alloc(alloc * F.sizeof_coord) : null;
+    doors.forEach(([x, y], i) => setCoord(cs, cs.elem(doorArray, i, F.sizeof_coord), x, y));
+    cs.setPtr(svd, F.instance_globals_saved_d_doors, doorArray);
+    cs.setI32(svd, F.instance_globals_saved_d_doors_alloc, alloc);
+    cs.setI32(gd, 0, doors.length); // gd.doorindex
+    setDestination(cs, svu, part.arrival?.upDestination);
+    setDestination(cs, cs.at(svd, F.instance_globals_saved_d_dndest), part.arrival?.downDestination);
+    // sve.exclusion_zones, a chain of 24-byte struct exclusion_zone in record order.
+    let next = null;
+    for (const z of [...(part.exclusions ?? [])].reverse()) {
+        const p = cs.cptr.alloc(F.exclusion_zone_next + 8);
+        cs.setI16(p, 0, ZONE_TYPES.indexOf(z.type));
+        setRectangle(cs, p, z.rectangle, F.exclusion_zone_lx, F.exclusion_zone_ly, F.exclusion_zone_hx, F.exclusion_zone_hy);
+        cs.setPtr(p, F.exclusion_zone_next, next);
+        next = p;
+    }
+    cs.setPtr(sve, 0, next);
+    // gm.max_regions with an empty gr.regions table of that capacity, for the region restorer to fill.
+    const capacity = part.regionAllocationCapacity ?? 0;
+    cs.setI32(gm, F.instance_globals_m_max_regions, capacity);
+    cs.setPtr(gr, F.instance_globals_r_regions, capacity ? cs.cptr.alloc(capacity * 8) : null);
+    restoreTrack(cs, part.heroTrack);
+    restoreWater(cs, part.waterLevel);
+}
+
+/**
+ * Save the live level to its level file and clear it, as leaving a level does.
+ * savelev() stamps the file with svo.omoves while program_state.restoring is
+ * REST_LEVELS, which carries the level's lastActiveMove.
+ */
+export async function saveLevelFile({ cs }, part) {
+    const { decl: { program_state: ps, svo }, FLD: F } = cs, omoves = F.instance_globals_saved_o_omoves;
+    const restoring = cs.i32(ps, F.sinfo_restoring), moves = cs.i64(svo, omoves);
+    cs.setI32(ps, F.sinfo_restoring, cs.NHC.REST_LEVELS);
+    cs.setI64(svo, omoves, part.lastActiveMove);
+    saveLive(cs, part.identity.ledger, WRITING | FREEING);
+    cs.setI32(ps, F.sinfo_restoring, restoring);
+    cs.setI64(svo, omoves, moves);
+}
+
+function setCoord(cs, p, x, y) { cs.setI16(p, 0, x); cs.setI16(p, cs.FLD.coord_y, y); }
+
+function setRectangle(cs, p, r, lx, ly, hx, hy) {
+    cs.setI16(p, lx, r?.lowX ?? 0); cs.setI16(p, ly, r?.lowY ?? 0);
+    cs.setI16(p, hx, r?.highX ?? 0); cs.setI16(p, hy, r?.highY ?? 0);
+}
+
+/** A dest_area from an ArrivalDestination (null: all zero). */
+function setDestination(cs, p, d) {
+    const F = cs.FLD;
+    setRectangle(cs, p, d?.area, 0, F.dest_area_ly, F.dest_area_hx, F.dest_area_hy);
+    setRectangle(cs, p, d?.exclusionArea, F.dest_area_nlx, F.dest_area_nly, F.dest_area_nhx, F.dest_area_nhy);
+}
+
+/** struct levelflags from LevelFlags (the inverse of levelFlags()). */
+function restoreFlags(cs, p, flags) {
+    const F = cs.FLD;
+    cs.setI8(p, 0, flags.fountainCount);
+    cs.setI8(p, F.levelflags_nsinks, flags.sinkCount);
+    cs.setI8(p, F.levelflags_temperature, flags.temperature);
+    cs.setI64(p, F.levelflags_stasis_until, flags.stasisUntilMove);
+    for (let byte = 0; byte < 4; byte++) {
+        let bits = 0;
+        for (let b = 0; b < 8; b++) if (flags[LEVEL_FLAG_BITS[8 * byte + b]]) bits |= 1 << b;
+        cs.setI8(p, 2 + byte, bits);
+    }
+}
+
+/** svr.rooms[] (main rooms, then subrooms from MAXNROFROOMS+1), svn.nroom and gn.nsubroom. */
+function restoreRooms({ cs, refs }, rooms, part) {
+    const { FLD: F, decl: { svn, gn } } = cs, size = F.sizeof_mkroom, first = 41; // MAXNROFROOMS + 1
+    const room = (id) => cs.elem(rooms, Number(id.split(':')[1]), size);
+    let nroom = 0, nsub = 0;
+    for (const id of part.roomOrder ?? []) {
+        const r = part.rooms[id], p = room(id);
+        if (Number(id.split(':')[1]) < first) nroom++; else nsub++;
+        setRectangle(cs, p, r.bounds, 0, F.mkroom_ly, F.mkroom_hx, F.mkroom_hy);
+        cs.setI8(p, F.mkroom_rtype, ROOM_TYPES.indexOf(r.type));
+        cs.setI8(p, F.mkroom_orig_rtype, ROOM_TYPES.indexOf(r.originalType));
+        cs.setI8(p, F.mkroom_rlit, r.lit ? 1 : 0);
+        cs.setI8(p, F.mkroom_needfill, r.fillingMode ? 2 : r.needsFilling ? 1 : 0); // FILL_LVFLAGS, FILL_NORMAL
+        cs.setI8(p, F.mkroom_needjoining, r.needsJoining ? 1 : 0);
+        cs.setI8(p, F.mkroom_doorct, r.doorCount);
+        cs.setI32(p, F.mkroom_fdoor, r.firstDoorIndex);
+        cs.setI8(p, F.mkroom_irregular, r.irregular ? 1 : 0);
+        cs.setI8(p, F.mkroom_roomnoidx, r.roomNumberIndex);
+        const subrooms = r.subrooms ?? [];
+        cs.setI8(p, F.mkroom_nsubrooms, subrooms.length);
+        subrooms.forEach((s, k) => cs.setPtr(p, F.mkroom_sbrooms + 8 * k, room(s)));
+        const resident = r.resident?.$ref.split('/').pop();
+        cs.setPtr(p, F.mkroom_resident, refs.monsters.get(resident) ?? null);
+    }
+    // hx == -1 ends each of the two arrays.
+    cs.setI16(cs.elem(rooms, nroom, size), F.mkroom_hx, -1);
+    cs.setI16(cs.elem(rooms, first + nsub, size), F.mkroom_hx, -1);
+    cs.setI32(svn, F.instance_globals_saved_n_nroom, nroom);
+    cs.setI32(gn, F.instance_globals_n_nsubroom, nsub);
+}
+
+// rm.flags bits of the boolean map columns, and of each enum column's values (rm.h).
+const FLAG_BITS = {
+    wallNonDiggable: 8, wallNonPassable: 16, doorTrapped: 16, sinkLootedPudding: 1, sinkLootedDishwasher: 2,
+    sinkLootedRing: 4, treeLooted: 1, treeSwarmReleased: 2, throneLooted: 1, fountainLooted: 1, fountainWarned: 2,
+    graveEmpty: 1, altarShrine: 8, altarSanctum: 16,
+};
+const FLAG_VALUES = {
+    doorState: { broken: 1, open: 2, closed: 4, locked: 8 },
+    drawbridgeDirection: { south: 1, east: 2, west: 3 },
+    drawbridgeSubstrate: { lava: 4, ice: 8, floor: 16 },
+    ladderDirection: { up: 1, down: 2 },
+    iceOrigin: { pool: 8, moat: 16 },
+    altarAlignment: { chaotic: 1, neutral: 2, lawful: 4 },
+};
+
+/** levl[][] and lastseentyp[][] from a Map record (the inverse of mapRecord()). */
+function restoreMap(cs, map, level, lastSeen) {
+    const F = cs.FLD, T = keyTables(cs);
+    for (let y = 0; y < ROWNO; y++) for (let x = 0; x < COLNO; x++) {
+        const i = y * COLNO + x, rm = cs.elem(level, x * ROWNO + y, F.sizeof_rm);
+        const col = (name) => map.columns[name]?.[i] ?? COLUMN_DEFAULTS[name] ?? null;
+        let flags = col('terrainTransitionResidue') | col('wallMode');
+        for (const name in FLAG_BITS) if (col(name)) flags |= FLAG_BITS[name];
+        for (const name in FLAG_VALUES) flags |= FLAG_VALUES[name][col(name)] ?? 0;
+        // rm.horizontal also holds a fountain's blessedftn and a grave's disturbed bit; rm.candig the arboreal_sdoor bit.
+        const horizontal = col('orientation') === 'horizontal' || col('fountainBlessed') || col('graveDisturbed');
+        // rm.roomno: a rooms[] index + ROOMOFFSET, SHARED (1), SHARED_PLUS (2) or NO_ROOM (0).
+        const roomId = col('room');
+        const roomno = roomId ? Number(roomId.split(':')[1]) + 3
+            : ({ 'diagonal neighbors': 1, 'all neighbors': 2 })[col('roomMembershipSearch')] ?? 0;
+        cs.setI32(rm, 0, glyphNumber(cs, map.memory.rememberedGlyph?.[i] ?? COLUMN_DEFAULTS.rememberedGlyph));
+        cs.setI8(rm, F.rm_typ, T.terrain.get(col('terrain')));
+        cs.setI8(rm, F.rm_seenv, col('seenDirections'));
+        cs.setI8(rm, F.rm_flags, flags | horizontal << 5 | col('lit') << 6 | col('wasLit') << 7);
+        cs.setI8(rm, F.rm_roomno, roomno | col('roomEdge') << 6 | (col('digDownAllowed') || col('arborealSecretDoor')) << 7);
+        cs.setI8(lastSeen, x * ROWNO + y, T.terrain.get(map.memory.lastSeenTerrain?.[i] ?? 'stone'));
+    }
+}
+
+/**
+ * track.c's file-static ring, rebuilt by replaying settrack(), which records
+ * u.ux,u.uy: once per counted slot, and once full, again over slots 0..
+ * until utpnt is nextIndex. A worn stealth ring would stop settrack(), so the
+ * ring slots are emptied for the replay.
+ */
+function restoreTrack(cs, track) {
+    const { decl: { u, uleft, uright }, FLD: F } = cs, saved = [cs.i16(u), cs.i16(u, F.you_uy), uleft.v, uright.v];
+    uleft.v = uright.v = null;
+    cs.c.track.initrack();
+    const replays = track.count === track.capacity ? track.capacity + track.nextIndex % track.capacity : track.count;
+    for (let k = 0; k < replays; k++) {
+        setCoord(cs, u, ...track.slots[k % track.capacity]); // u.ux, u.uy
+        cs.c.track.settrack();
+    }
+    setCoord(cs, u, saved[0], saved[1]);
+    [uleft.v, uright.v] = saved.slice(2);
+}
+
+/** svb.bbubbles..ge.ebubbles and the svx/svy bounds from a WaterLevelState (null: none). */
+function restoreWater(cs, water) {
+    const { decl: { svb, ge, svx, svy }, FLD: F } = cs;
+    let prev = null;
+    for (const id of water?.order ?? []) {
+        const b = water.bubbles[id], p = cs.cptr.alloc(F.bubble_cons + 8); // struct bubble
+        setCoord(cs, p, ...b.origin);
+        cs.setI8(p, F.bubble_dx, b.velocity.dx);
+        cs.setI8(p, F.bubble_dy, b.velocity.dy);
+        [b.width, b.height, ...b.rows].forEach((v, j) => cs.setI8(p, F.bubble_bm + j, v)); // bm[0], bm[1], rows
+        cs.setPtr(p, F.bubble_prev, prev);
+        if (prev) cs.setPtr(prev, F.bubble_next, p); else cs.setPtr(svb, F.instance_globals_saved_b_bbubbles, p);
+        prev = p;
+    }
+    cs.setPtr(ge, F.instance_globals_e_ebubbles, prev);
+    if (!water) return;
+    // The record's bounds are gbxmin..gbymax: xmin+1..xmax-1 and ymin+1..ymax-1.
+    cs.setI32(svx, 0, water.bounds.lowX - 1);
+    cs.setI32(svx, F.instance_globals_saved_x_xmax, water.bounds.highX + 1);
+    cs.setI32(svy, 0, water.bounds.lowY - 1);
+    cs.setI32(svy, F.instance_globals_saved_y_ymax, water.bounds.highY + 1);
+}
+
+/** Maps from record keys back to C numbers, built once per CState. */
+const tablesByState = new WeakMap();
+function keyTables(cs) {
+    const K = cs.NHC;
+    const index = (n, key) => new Map(Array.from({ length: n }, (_, i) => [key(i), i]));
+    if (!tablesByState.has(cs)) tablesByState.set(cs, {
+        terrain: index(K.MAX_TYPE, (typ) => cs.cstr(cs.c.cmd.levltyp_to_name(typ))),
+        symbol: index(MAP_SYMBOLS.length, (s) => MAP_SYMBOLS[s]),
+        monster: index(K.NUMMONS, (pm) => monsterKey(cs, pm)),
+        trap: index(K.TRAPPED_CHEST + 1, (t) => t && trapKey(cs, t)),
+        // Object glyph details by kind and key: "object:dagger", "object class:weapon", ...
+        object: index(K.NUM_OBJECTS, (otyp) => detailKey(objectGlyph(cs, otyp))),
+    });
+    return tablesByState.get(cs);
+}
+const detailKey = (d) => `${d.kind}:${d.object ?? d.appearance ?? d.objectClass}`;
+
+/** The C glyph number of a RememberedGlyph record (the inverse of rememberedGlyph()). */
+export function glyphNumber(cs, g) {
+    const K = cs.NHC, N = K.NUMMONS, T = keyTables(cs);
+    const female = (r) => (r.gender === 'female' ? N : 0);
+    switch (g.kind) {
+        case 'nothing': return K.GLYPH_NOTHING_OFF;
+        case 'invisible monster': return K.GLYPH_INVIS_OFF;
+        case 'warning': return K.GLYPH_WARNING_OFF + g.level;
+        case 'trap': return K.GLYPH_CMAP_B_OFF + K.S_arrow_trap - K.S_grave + T.trap.get(g.trap) - 1;
+        case 'monster': {
+            const base = { normal: K.GLYPH_MON_OFF, pet: K.GLYPH_PET_OFF, detected: K.GLYPH_DETECT_OFF, ridden: K.GLYPH_RIDDEN_OFF };
+            return base[g.presentation] + T.monster.get(g.species) + female(g);
+        }
+        case 'object': {
+            // Index into the objects / bodies / male statues / female statues layout.
+            const d = g.detail, pm = T.monster.get(d.species);
+            const i = d.kind === 'corpse' ? K.NUM_OBJECTS + pm
+                : d.kind === 'statue' ? K.NUM_OBJECTS + N + pm + female(d) : T.object.get(detailKey(d));
+            if (g.pileTop) return K.GLYPH_PILETOP_OFF + i;
+            return i < K.NUM_OBJECTS ? K.GLYPH_OBJ_OFF + i
+                : i < K.NUM_OBJECTS + N ? K.GLYPH_BODY_OFF + i - K.NUM_OBJECTS : K.GLYPH_STATUE_OFF + i - K.NUM_OBJECTS - N;
+        }
+        case 'terrain': {
+            const s = T.symbol.get(g.symbol);
+            if (s === K.S_stone) return K.GLYPH_CMAP_OFF;
+            if (s <= K.S_trwall) {
+                return K.GLYPH_CMAP_MAIN_OFF + (K.S_trwall - K.S_vwall + 1) * Math.max(0, WALL_SETS.indexOf(g.wallSet)) + s - K.S_vwall;
+            }
+            if (s === K.S_altar) {
+                const a = GLYPH_ALTARS.indexOf(g.altarAlignment);
+                return K.GLYPH_ALTAR_OFF + (a < 0 ? K.altar_other : a);
+            }
+            return s < K.S_altar ? K.GLYPH_CMAP_A_OFF + s - K.S_ndoor : K.GLYPH_CMAP_B_OFF + s - K.S_grave;
+        }
+    }
+    return K.GLYPH_UNEXPLORED_OFF;
+}
