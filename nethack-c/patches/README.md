@@ -1,42 +1,41 @@
 # NetHack 5.0 recorder patches
 
-The patches that turn upstream NetHack 5.0 into a deterministic,
-reproducible "recorder" build whose run-to-run behavior is exactly
-what the JS port has to match.
+Ten patches that turn the Phase II reference source (commit `f08b2abe3`
+of github.com/davidbau/NetHack) into a deterministic, reproducible
+"recorder" build whose run-to-run behavior is exactly what the JS port has
+to match.
 
 | # | Patch | What it does | Why it's needed |
 |---|---|---|---|
-| 001 | `deterministic-runtime` | Pin date/time and RNG seed via env vars (`NETHACK_FIXED_DATETIME`, `NETHACK_SEED`) | Time-of-day affects moon phase, shopkeeper greetings, hire date — non-determinism unless pinned |
+| 001 | `deterministic-runtime` | Pin date/time and RNG seed via env vars (`NETHACK_FIXED_DATETIME`, `NETHACK_SEED`); pin the build banner's date | Time-of-day affects moon phase, shopkeeper greetings, hire date — non-determinism unless pinned |
 | 002 | `deterministic-qsort` | Replace `qsort` with a stable sort | Tie-breaking order in standard `qsort` varies by libc implementation |
 | 003 | `rng-log-core` | Log every `rn2/rnd/rne/rnz/rnl/rn1/d` call to `NETHACK_RNGLOG` | Core PRNG — first of three contexts the port has to reproduce |
 | 004 | `rng-log-lua-context` | Tag Lua-side PRNG calls with their `<file>:<line>` source location | Lua scripts (special levels) use the same PRNG; need to know which call is which |
 | 005 | `rng-display-logging` | Log the third PRNG context (display/hallucination) to `NETHACK_RNGLOG_DISP` | Hallucination uses a separate stream so it doesn't perturb gameplay RNG |
-| 006 | `nomux-capture` | Replace `tty` curses output with a deterministic 24×80 frame capture | Need exact terminal contents at every input boundary |
-| 007 | `nomux-raw-print` | Route `raw_print` (early errors, banners) through nomux too | Otherwise startup banners aren't captured |
-| 008 | `nomux-deterministic-capture` | Snapshot the screen exactly when C blocks for the next key | Pins frame boundaries to `tty_nhgetch` calls |
-| 010 | `mktime-now` | Optional `NETHACK_MKTIME_NOW` (epoch) replaces the real clock that `time_from_yyyymmddhhmmss()` takes `tm_isdst` from; unset = unchanged | The recorder reads the session datetime at the record-time UTC offset, so local recordings made in EST differed from the official (EDT) ones. `scripts/recording-env.mjs` pins it to 2026-08-01 by default; with that, all 44 public sessions re-record identically (`scripts/verify-rerecord.mjs`) |
-| 011 | `portal-nowhere-ledger` | One line in `ledger_no()`: when `dnum == -1`, read `svc.context.jingle`'s first 4 bytes as the ledger start, which is what upstream's out-of-bounds `svd.dungeons[-1].ledger_start` reads on the macOS build (`svc` sits right before `svd`; `sizeof (dungeon)` = 92, `ledger_start` at offset 84) | A wished magic portal "to nowhere" has `dst` = {-1,-1}. A monster entering it panics if no tune was ever improvised, and otherwise vanishes to wherever the garbage ledger decodes. The JS port's struct layout differs, so it read different garbage and panicked where C did not. Recorder behavior is unchanged: re-recording both cases reproduces the old sessions byte for byte. Line count unchanged |
+| 006 | `nomux-capture` | Capture the 24×80 terminal and cursor at every input boundary (`NOMUX_MARKERS=1`), raw output included | Need exact terminal contents at every input boundary, with no terminal multiplexer |
+| 007 | `phase2-visible-deviations` | The `undo` option and `#undo`/`#redo` rows, `perm_invent`/`perminv_mode` in the options menu, the `statuslines:3` condition fix, a development shopkeeper check compiled out | The reference build has these four visible differences from upstream |
+| 008 | `portable-argument-order` | Evaluate PRNG-consuming call arguments left to right at 14 call sites; the UNIX apple joke on every host | The same PRNG stream and text on every build host |
+| 009 | `port-name` | Pin `PORT_ID` to `Teleport` | The version banner reads the same as the reference build's on every host |
+| 010 | `fmt-ptr-placeholder` | Print `<ptr>` (or `<null>`) for every pointer `fmt_ptr()` formats, in place of the address | `#timeout`, `#lightsources` and other wizard-mode screens print addresses, which ASLR changes on every run, so no recording matches another run of C, let alone a port |
 
 ## Apply
 
 ```bash
-bash ../build-recorder.sh    # one-shot: clones submodule, applies patches, builds
+bash ../build-recorder.sh    # one-shot: fetches the pinned commit, applies patches, builds
 ```
 
-Or by hand:
+Or by hand, from a tree of the pinned commit, in order:
 
 ```bash
-git submodule update --init nethack-c/upstream
-cp -r nethack-c/upstream nethack-c/recorder
-cd nethack-c/recorder
-for p in ../patches/*.patch; do patch -p1 < "$p"; done
-# ...build per sys/unix/Makefile.unix
+for p in ../patches/*.patch; do git apply --recount "$p"; done
 ```
+
+`--recount` matters: the patches carry explanatory text between their
+sections, and their hunk line counts are fixed up on apply.
 
 ## What's NOT in here
 
 These patches are **only what the contest needs**. They produce a
 build whose externally-observable PRNG sequence and screen output
-are deterministic. They do **not** add internal debugging hooks
-(event_log, midlog, mapstate hashing, etc.) — those are
-teleport-internal aids that would leak the porting strategy.
+are deterministic and match the reference recordings. They do **not**
+add internal debugging hooks (event logs, map-state hashing, etc.).
