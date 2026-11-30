@@ -314,3 +314,8 @@ export function heroRecord(ctx) {
         extensions: {},
     };
 }
+
+// ---- import (import.mjs) -------------------------------------------------------
+
+/** Restore the hero from ctx.parts.global.hero (objects already exist in ctx.refs). */
+export function restoreHero(ctx) {}

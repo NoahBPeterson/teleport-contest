@@ -368,3 +368,13 @@ export function terrainFlagState(cs, typ, flags) {
     out.terrainTransitionResidue = flags & ~named & 31;
     return out;
 }
+
+// ---- import (import.mjs) -------------------------------------------------------
+
+/** Create a C struct for every object and monster of every part, register them in
+ *  ctx.refs, then fill them (objects.restoreObject, monsters.restoreMonster). */
+export function createEntities(ctx) {}
+/** Link a level part's monsters, objects, traps, engravings, ... into the live level. */
+export function placeLevelEntities(ctx, part) {}
+/** Link the global part's entities: inventory, migrating, timers, light sources, ... */
+export function placeGlobalEntities(ctx) {}

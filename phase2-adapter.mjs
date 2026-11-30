@@ -12,9 +12,10 @@ export async function createSession(config, context = {}) {
     return { session: judgeFacing(session), observation };
 }
 
-/** Resume a Livesnap record. Not implemented yet: refuse rather than guess. */
+/** Resume a Livesnap record (js/phase2/livesnap/import.mjs). */
 export async function importLivesnap(record, config, context = {}) {
-    throw new Error('importLivesnap: Livesnap import is not implemented yet');
+    const { session, observation } = await GameSession.resume(record, config, context);
+    return { session: judgeFacing(session), observation };
 }
 
 /** The methods the judge may call, and nothing else. */

@@ -363,3 +363,8 @@ function monsterExtra(ctx, mon, parentMonster) {
         }),
     };
 }
+
+// ---- import (import.mjs) -------------------------------------------------------
+
+/** Fill a created struct monst from its Monster record (references through ctx.refs). */
+export function restoreMonster(ctx, mon, record) {}

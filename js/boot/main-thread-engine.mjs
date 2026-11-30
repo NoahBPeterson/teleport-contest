@@ -574,6 +574,7 @@ export class MainThreadEngine {
         const { runBootGame } = harness;
 
         const frames = makeFrameReader();
+        this._frames = frames;
         const clock = typeof performance !== 'undefined' && performance.now ? performance : Date;
 
         // Called from inside getchar(), at the moment the engine parks. The
@@ -626,6 +627,16 @@ export class MainThreadEngine {
         // The engine may end instead of parking again (death, #quit), in which
         // case nothing will ever park — race the run's completion.
         await Promise.race([parked, this._done]);
+        return this.frame;
+    }
+
+    /**
+     * The screen the game last wrote, for a caller that drew it without a key
+     * (Phase II Livesnap import repaints, then asks C to write a screen marker).
+     */
+    takeFrame() {
+        const { last } = this._frames.take();
+        if (last) this.frame = { screen: last.screen, cx: last.cx, cy: last.cy, anim: [] };
         return this.frame;
     }
 

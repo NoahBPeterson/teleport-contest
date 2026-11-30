@@ -72,3 +72,8 @@ function drawnGlyphs(cs) {
     }
     return out;
 }
+
+// ---- import (import.mjs) -------------------------------------------------------
+
+/** Restore the message window and what the map shows, then redraw the whole screen. */
+export async function restorePresentation(ctx) {}

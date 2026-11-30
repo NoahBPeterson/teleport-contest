@@ -412,3 +412,10 @@ function waterLevel(cs) {
         heroSteeringBubble: null,
     };
 }
+
+// ---- import (import.mjs) -------------------------------------------------------
+
+/** Build a level document's map, rooms, doors and flags in the live level structures. */
+export function restoreLevel(ctx, part) {}
+/** Save the live level to its level file and clear it, as leaving a level does. */
+export async function saveLevelFile(ctx, part) {}

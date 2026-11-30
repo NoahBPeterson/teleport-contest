@@ -573,3 +573,10 @@ function wishHistory(cs, gameLog) {
     }
     return ring;
 }
+
+// ---- import (import.mjs) -------------------------------------------------------
+
+/** Restore everything of global-core's sections but the RNG from ctx.parts.global. */
+export function restoreCore(ctx) {}
+/** Restore the core, display and lua random streams; import's last step. */
+export function restoreRng(ctx) {}

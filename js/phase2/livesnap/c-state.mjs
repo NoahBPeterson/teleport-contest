@@ -90,6 +90,19 @@ export class CState {
         for (let p = head; p; p = this.cptr.ldPtro(p, nextOff)) yield p;
     }
 
+    /**
+     * Finish a call into generated C. Functions that can reach a key read are
+     * generators in the yieldable build; run one to completion here, which is
+     * only right for calls that never actually wait for a key (a redraw, a
+     * level save): one that does is an error.
+     */
+    run(result) {
+        if (!result || typeof result.next !== 'function') return result;
+        const r = result.next();
+        if (!r.done) throw new Error('CState.run: the C call wanted a key');
+        return r.value;
+    }
+
     // ---- NetHack's tables -----------------------------------------------------
 
     /** mons[pm]: the struct permonst of monster index pm. */

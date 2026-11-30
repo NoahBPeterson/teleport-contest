@@ -12,6 +12,7 @@ import { asRecorded, decodeFrame } from './screen.mjs';
 import { takeModsOption } from './mods-option.mjs';
 import { UndoHistory, UNDO_MARK } from './undo.mjs';
 import { exportLivesnap } from './livesnap/export.mjs';
+import { importConfig, bootRc, restoreRecord } from './livesnap/import.mjs';
 
 /** Where the judge's game keeps its options file unless config.configfile_path says otherwise. */
 const DEFAULT_CONFIGFILE_PATH = '/home/rodney/.nethackrc';
@@ -40,6 +41,19 @@ export class GameSession {
         return { session, observation: session.history.begin(obs) };
     }
 
+    /**
+     * Resume a Livesnap record (livesnap/import.mjs) in a fresh game.
+     * @param {object} record  a mazes-phase2-session-3 record
+     * @param {object} [config]  must agree with record.config; defaults to it
+     */
+    static async resume(record, config, context = {}) {
+        const playConfig = importConfig(record, config);
+        const session = new GameSession(playConfig, context.storage || null);
+        session.importRecord = record;
+        const obs = await session._startEngine();
+        return { session, observation: session.history.begin(obs) };
+    }
+
     constructor(config, storage) {
         this.config = config;
         // `mods` is for the extension host, not NetHack (mods-option.mjs).
@@ -53,6 +67,7 @@ export class GameSession {
         this.rngSeen = 0;           // how much of the PRNG log earlier observations returned
         this.countTyped = false;    // digits of a command count typed at the prompt
         this.lastPhase = null;
+        this.importRecord = null;   // the record this game was resumed from, if any
         this.history = new UndoHistory(this, config.historyLimit ?? 100);
     }
 
@@ -75,7 +90,8 @@ export class GameSession {
             seed: this.config.seed,
             datetime: this.config.datetime,
             tzOffset: this.config.tzOffset ?? 0,
-            nethackrc: this.rc,
+            // A resumed game boots from the record's rc made to reach the prompt (import.mjs).
+            nethackrc: this.importRecord ? takeModsOption(bootRc(this.importRecord)).rc : this.rc,
             // The rc file lives at configfile_path (shown in option errors and help).
             home: dirname(this.config.configfile_path ?? DEFAULT_CONFIGFILE_PATH),
             unixUser: this.config.unix_username,
@@ -83,7 +99,15 @@ export class GameSession {
             onGraph: (graph) => this._attach(graph),
         });
         this.countTyped = false;
-        return this._observe(await this.engine.start());
+        const first = await this.engine.start();
+        if (!this.importRecord) return this._observe(first);
+        // Resume: dismiss whatever the boot showed (--More-- after the welcome),
+        // overwrite the booted game with the record, then show it.
+        for (let i = 0; i < 8 && this._phase() !== 'command'; i++) await this.engine.step(0x1b);
+        if (this._phase() !== 'command') throw new Error('importLivesnap: the boot did not reach a command prompt');
+        await restoreRecord(this, this.importRecord);
+        const obs = this._observe(this.engine.takeFrame());
+        return { ...obs, rng: [], animationFrames: [] };
     }
 
     /** Called by the harness with a view of the game's module graph (js/boot/harness.mjs

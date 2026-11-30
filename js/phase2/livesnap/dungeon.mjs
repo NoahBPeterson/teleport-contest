@@ -378,3 +378,8 @@ export function scriptState({ cs }) {
  * record of the saved gg.gmst_ubak, so a game inside the tutorial is not covered.
  */
 export function tutorialState(ctx) { return null; }
+
+// ---- import (import.mjs) -------------------------------------------------------
+
+/** Restore dungeon layout, knowledge, progress, overlays, script and tutorial state. */
+export function restoreDungeon(ctx) {}

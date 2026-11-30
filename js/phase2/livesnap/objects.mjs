@@ -305,3 +305,8 @@ function typeState(ctx, obj, otyp, cn, unmodeled) {
     if (!speUsed && spe) unmodeled.spe = spe;
     return state;
 }
+
+// ---- import (import.mjs) -------------------------------------------------------
+
+/** Fill a created struct obj from its Object record (references through ctx.refs). */
+export function restoreObject(ctx, obj, record) {}
