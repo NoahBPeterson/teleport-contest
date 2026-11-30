@@ -14,12 +14,12 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const NETHACK_SRC = path.join(repoRoot, 'nethack-c/recorder/src');
-export const LUA_SRC = path.join(repoRoot, 'nethack-c/recorder/lib/lua-5.4.8/src');
+export const LUA_SRC = path.join(repoRoot, 'nethack-c/recorder/nhlua/lua/src');
 export const FIXTURE_SRC = path.join(repoRoot, 'tools/c2js/fixtures');
 export const AST_DIR = path.join(repoRoot, '.cache/c2js/ast');
 
 // Flags taken from sys/unix/hints/macosx-minimal and the Lua build (SYSCFLAGS).
-const NETHACK_FLAGS = ['-I../include', '-DNOTPARMDECL', '-DNO_TIMED_DELAY'];
+const NETHACK_FLAGS = ['-I../include', '-I../nhlua/lua/src', '-DNOTPARMDECL', '-DNO_TIMED_DELAY'];
 const LUA_FLAGS = ['-DLUA_USE_MACOSX', '-I.'];
 const FIXTURE_FLAGS = []; // standalone fixtures: system headers only
 

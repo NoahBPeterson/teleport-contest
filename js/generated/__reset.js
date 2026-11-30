@@ -2,7 +2,7 @@
 //
 // The barrel that makes one module graph serve unlimited games.
 //
-// captureAll() records the pristine state of all 146 stateful generated
+// captureAll() records the pristine state of all 147 stateful generated
 // modules plus js/cptr.js. It MUST be called once, after the graph has finished
 // evaluating and before any game runs — js/boot/reset-realm.mjs does that.
 // resetAll() puts every one of them back.
@@ -20,145 +20,146 @@ import * as M2 from './decl.js';
 import * as M3 from './windows.js';
 import * as M4 from './cmd.js';
 import * as M5 from './unixunix.js';
-import * as M6 from './sys.js';
-import * as M7 from './end.js';
-import * as M8 from './report.js';
-import * as M9 from './pline.js';
-import * as M10 from './files.js';
-import * as M11 from './allmain.js';
-import * as M12 from './insight.js';
-import * as M13 from './region.js';
-import * as M14 from './teleport.js';
-import * as M15 from './dog.js';
-import * as M16 from './sounds.js';
-import * as M17 from './worn.js';
-import * as M18 from './weapon.js';
-import * as M19 from './hacklib.js';
-import * as M20 from './alloc.js';
-import * as M21 from './spell.js';
-import * as M22 from './dothrow.js';
-import * as M23 from './explode.js';
-import * as M24 from './do.js';
-import * as M25 from './mhitu.js';
-import * as M26 from './shk.js';
-import * as M27 from './makemon.js';
-import * as M28 from './o_init.js';
-import * as M29 from './do_name.js';
-import * as M30 from './options.js';
-import * as M31 from './glyphs.js';
-import * as M32 from './earlyarg.js';
-import * as M33 from './hack.js';
-import * as M34 from './save.js';
-import * as M35 from './botl.js';
-import * as M36 from './coloratt.js';
-import * as M37 from './posixregex.js';
-import * as M38 from './display.js';
-import * as M39 from './drawing.js';
-import * as M40 from './objects.js';
-import * as M41 from './monst.js';
-import * as M42 from './getpos.js';
-import * as M43 from './objnam.js';
-import * as M44 from './questpgr.js';
-import * as M45 from './lauxlib.js';
-import * as M46 from './lparser.js';
-import * as M47 from './ltable.js';
-import * as M48 from './lvm.js';
+import * as M6 from './termcap.js';
+import * as M7 from './symbols.js';
+import * as M8 from './dungeon.js';
+import * as M9 from './topten.js';
+import * as M10 from './display.js';
+import * as M11 from './drawing.js';
+import * as M12 from './objects.js';
+import * as M13 from './monst.js';
+import * as M14 from './sys.js';
+import * as M15 from './end.js';
+import * as M16 from './report.js';
+import * as M17 from './pline.js';
+import * as M18 from './files.js';
+import * as M19 from './allmain.js';
+import * as M20 from './insight.js';
+import * as M21 from './region.js';
+import * as M22 from './teleport.js';
+import * as M23 from './dog.js';
+import * as M24 from './sounds.js';
+import * as M25 from './worn.js';
+import * as M26 from './weapon.js';
+import * as M27 from './hacklib.js';
+import * as M28 from './alloc.js';
+import * as M29 from './spell.js';
+import * as M30 from './dothrow.js';
+import * as M31 from './explode.js';
+import * as M32 from './do.js';
+import * as M33 from './mhitu.js';
+import * as M34 from './shk.js';
+import * as M35 from './makemon.js';
+import * as M36 from './o_init.js';
+import * as M37 from './do_name.js';
+import * as M38 from './options.js';
+import * as M39 from './glyphs.js';
+import * as M40 from './wizcmds.js';
+import * as M41 from './trap.js';
+import * as M42 from './botl.js';
+import * as M43 from './coloratt.js';
+import * as M44 from './posixregex.js';
+import * as M45 from './cfgfiles.js';
+import * as M46 from './nhlua.js';
+import * as M47 from './ldblib.js';
+import * as M48 from './ldebug.js';
 import * as M49 from './lgc.js';
-import * as M50 from './ltm.js';
-import * as M51 from './ldebug.js';
-import * as M52 from './lopcodes.js';
-import * as M53 from './lobject.js';
-import * as M54 from './lctype.js';
-import * as M55 from './lcode.js';
-import * as M56 from './llex.js';
-import * as M57 from './lapi.js';
-import * as M58 from './topl.js';
-import * as M59 from './unixtty.js';
-import * as M60 from './termcap.js';
-import * as M61 from './symbols.js';
-import * as M62 from './dungeon.js';
-import * as M63 from './topten.js';
-import * as M64 from './mkobj.js';
-import * as M65 from './mondata.js';
-import * as M66 from './vision.js';
-import * as M67 from './worm.js';
-import * as M68 from './trap.js';
-import * as M69 from './lock.js';
-import * as M70 from './potion.js';
-import * as M71 from './role.js';
-import * as M72 from './pray.js';
-import * as M73 from './dbridge.js';
-import * as M74 from './engrave.js';
-import * as M75 from './mkmaze.js';
-import * as M76 from './invent.js';
-import * as M77 from './mthrowu.js';
-import * as M78 from './wield.js';
-import * as M79 from './pickup.js';
-import * as M80 from './polyself.js';
-import * as M81 from './zap.js';
-import * as M82 from './pager.js';
-import * as M83 from './version.js';
-import * as M84 from './sfbase.js';
-import * as M85 from './sfstruct.js';
-import * as M86 from './nhlua.js';
-import * as M87 from './ldblib.js';
-import * as M88 from './lutf8lib.js';
-import * as M89 from './lmathlib.js';
-import * as M90 from './lstrlib.js';
-import * as M91 from './loslib.js';
-import * as M92 from './ltablib.js';
-import * as M93 from './lcorolib.js';
-import * as M94 from './lbaselib.js';
-import * as M95 from './nhlsel.js';
-import * as M96 from './rect.js';
-import * as M97 from './priest.js';
-import * as M98 from './minion.js';
-import * as M99 from './steal.js';
-import * as M100 from './dogmove.js';
-import * as M101 from './apply.js';
-import * as M102 from './music.js';
-import * as M103 from './detect.js';
-import * as M104 from './artifact.js';
-import * as M105 from './steed.js';
-import * as M106 from './mon.js';
-import * as M107 from './attrib.js';
-import * as M108 from './ball.js';
-import * as M109 from './uhitm.js';
-import * as M110 from './mcastu.js';
+import * as M50 from './lobject.js';
+import * as M51 from './lparser.js';
+import * as M52 from './ltm.js';
+import * as M53 from './lvm.js';
+import * as M54 from './ltable.js';
+import * as M55 from './llex.js';
+import * as M56 from './lctype.js';
+import * as M57 from './lcode.js';
+import * as M58 from './lopcodes.js';
+import * as M59 from './lauxlib.js';
+import * as M60 from './lapi.js';
+import * as M61 from './topl.js';
+import * as M62 from './unixtty.js';
+import * as M63 from './ioctl.js';
+import * as M64 from './getline.js';
+import * as M65 from './wintty.js';
+import * as M66 from './pray.js';
+import * as M67 from './dbridge.js';
+import * as M68 from './mkobj.js';
+import * as M69 from './mondata.js';
+import * as M70 from './vision.js';
+import * as M71 from './worm.js';
+import * as M72 from './sfbase.js';
+import * as M73 from './sfstruct.js';
+import * as M74 from './mon.js';
+import * as M75 from './getpos.js';
+import * as M76 from './objnam.js';
+import * as M77 from './questpgr.js';
+import * as M78 from './artifact.js';
+import * as M79 from './steed.js';
+import * as M80 from './dogmove.js';
+import * as M81 from './hack.js';
+import * as M82 from './save.js';
+import * as M83 from './mdlib.js';
+import * as M84 from './date.js';
+import * as M85 from './zap.js';
+import * as M86 from './mkmaze.js';
+import * as M87 from './invent.js';
+import * as M88 from './mthrowu.js';
+import * as M89 from './wield.js';
+import * as M90 from './pickup.js';
+import * as M91 from './polyself.js';
+import * as M92 from './read.js';
+import * as M93 from './minion.js';
+import * as M94 from './steal.js';
+import * as M95 from './track.js';
+import * as M96 from './engrave.js';
+import * as M97 from './version.js';
+import * as M98 from './role.js';
+import * as M99 from './apply.js';
+import * as M100 from './music.js';
+import * as M101 from './potion.js';
+import * as M102 from './pager.js';
+import * as M103 from './attrib.js';
+import * as M104 from './priest.js';
+import * as M105 from './sp_lev.js';
+import * as M106 from './detect.js';
+import * as M107 from './monmove.js';
+import * as M108 from './mhitm.js';
+import * as M109 from './eat.js';
+import * as M110 from './rumors.js';
 import * as M111 from './sit.js';
 import * as M112 from './fountain.js';
 import * as M113 from './do_wear.js';
 import * as M114 from './wizard.js';
-import * as M115 from './track.js';
-import * as M116 from './mkroom.js';
-import * as M117 from './mklev.js';
-import * as M118 from './dig.js';
-import * as M119 from './shknam.js';
-import * as M120 from './eat.js';
-import * as M121 from './rumors.js';
-import * as M122 from './read.js';
-import * as M123 from './mail.js';
-import * as M124 from './monmove.js';
-import * as M125 from './mhitm.js';
-import * as M126 from './muse.js';
-import * as M127 from './timeout.js';
-import * as M128 from './dokick.js';
-import * as M129 from './sp_lev.js';
-import * as M130 from './selvar.js';
-import * as M131 from './nhlobj.js';
-import * as M132 from './mplayer.js';
-import * as M133 from './mkmap.js';
-import * as M134 from './write.js';
-import * as M135 from './cfgfiles.js';
-import * as M136 from './mdlib.js';
-import * as M137 from './date.js';
-import * as M138 from './iactions.js';
-import * as M139 from './wintty.js';
-import * as M140 from './ioctl.js';
-import * as M141 from './rip.js';
-import * as M142 from './getline.js';
-import * as M143 from './wizcmds.js';
-import * as M144 from './u_init.js';
+import * as M115 from './ball.js';
+import * as M116 from './uhitm.js';
+import * as M117 from './mcastu.js';
+import * as M118 from './muse.js';
+import * as M119 from './timeout.js';
+import * as M120 from './dig.js';
+import * as M121 from './shknam.js';
+import * as M122 from './dokick.js';
+import * as M123 from './lock.js';
+import * as M124 from './mkroom.js';
+import * as M125 from './mklev.js';
+import * as M126 from './rect.js';
+import * as M127 from './nhlsel.js';
+import * as M128 from './selvar.js';
+import * as M129 from './nhlobj.js';
+import * as M130 from './mplayer.js';
+import * as M131 from './mkmap.js';
+import * as M132 from './write.js';
+import * as M133 from './mail.js';
+import * as M134 from './iactions.js';
+import * as M135 from './rip.js';
+import * as M136 from './ldump.js';
+import * as M137 from './lutf8lib.js';
+import * as M138 from './lmathlib.js';
+import * as M139 from './lstrlib.js';
+import * as M140 from './loslib.js';
+import * as M141 from './ltablib.js';
+import * as M142 from './lcorolib.js';
+import * as M143 from './lbaselib.js';
+import * as M144 from './earlyarg.js';
+import * as M145 from './u_init.js';
 import * as MENTRY from './unixmain.js';
 import * as cptr from '../cptr.js';
 
@@ -170,145 +171,146 @@ const MODULES = [
     ['windows.js', M3],
     ['cmd.js', M4],
     ['unixunix.js', M5],
-    ['sys.js', M6],
-    ['end.js', M7],
-    ['report.js', M8],
-    ['pline.js', M9],
-    ['files.js', M10],
-    ['allmain.js', M11],
-    ['insight.js', M12],
-    ['region.js', M13],
-    ['teleport.js', M14],
-    ['dog.js', M15],
-    ['sounds.js', M16],
-    ['worn.js', M17],
-    ['weapon.js', M18],
-    ['hacklib.js', M19],
-    ['alloc.js', M20],
-    ['spell.js', M21],
-    ['dothrow.js', M22],
-    ['explode.js', M23],
-    ['do.js', M24],
-    ['mhitu.js', M25],
-    ['shk.js', M26],
-    ['makemon.js', M27],
-    ['o_init.js', M28],
-    ['do_name.js', M29],
-    ['options.js', M30],
-    ['glyphs.js', M31],
-    ['earlyarg.js', M32],
-    ['hack.js', M33],
-    ['save.js', M34],
-    ['botl.js', M35],
-    ['coloratt.js', M36],
-    ['posixregex.js', M37],
-    ['display.js', M38],
-    ['drawing.js', M39],
-    ['objects.js', M40],
-    ['monst.js', M41],
-    ['getpos.js', M42],
-    ['objnam.js', M43],
-    ['questpgr.js', M44],
-    ['lauxlib.js', M45],
-    ['lparser.js', M46],
-    ['ltable.js', M47],
-    ['lvm.js', M48],
+    ['termcap.js', M6],
+    ['symbols.js', M7],
+    ['dungeon.js', M8],
+    ['topten.js', M9],
+    ['display.js', M10],
+    ['drawing.js', M11],
+    ['objects.js', M12],
+    ['monst.js', M13],
+    ['sys.js', M14],
+    ['end.js', M15],
+    ['report.js', M16],
+    ['pline.js', M17],
+    ['files.js', M18],
+    ['allmain.js', M19],
+    ['insight.js', M20],
+    ['region.js', M21],
+    ['teleport.js', M22],
+    ['dog.js', M23],
+    ['sounds.js', M24],
+    ['worn.js', M25],
+    ['weapon.js', M26],
+    ['hacklib.js', M27],
+    ['alloc.js', M28],
+    ['spell.js', M29],
+    ['dothrow.js', M30],
+    ['explode.js', M31],
+    ['do.js', M32],
+    ['mhitu.js', M33],
+    ['shk.js', M34],
+    ['makemon.js', M35],
+    ['o_init.js', M36],
+    ['do_name.js', M37],
+    ['options.js', M38],
+    ['glyphs.js', M39],
+    ['wizcmds.js', M40],
+    ['trap.js', M41],
+    ['botl.js', M42],
+    ['coloratt.js', M43],
+    ['posixregex.js', M44],
+    ['cfgfiles.js', M45],
+    ['nhlua.js', M46],
+    ['ldblib.js', M47],
+    ['ldebug.js', M48],
     ['lgc.js', M49],
-    ['ltm.js', M50],
-    ['ldebug.js', M51],
-    ['lopcodes.js', M52],
-    ['lobject.js', M53],
-    ['lctype.js', M54],
-    ['lcode.js', M55],
-    ['llex.js', M56],
-    ['lapi.js', M57],
-    ['topl.js', M58],
-    ['unixtty.js', M59],
-    ['termcap.js', M60],
-    ['symbols.js', M61],
-    ['dungeon.js', M62],
-    ['topten.js', M63],
-    ['mkobj.js', M64],
-    ['mondata.js', M65],
-    ['vision.js', M66],
-    ['worm.js', M67],
-    ['trap.js', M68],
-    ['lock.js', M69],
-    ['potion.js', M70],
-    ['role.js', M71],
-    ['pray.js', M72],
-    ['dbridge.js', M73],
-    ['engrave.js', M74],
-    ['mkmaze.js', M75],
-    ['invent.js', M76],
-    ['mthrowu.js', M77],
-    ['wield.js', M78],
-    ['pickup.js', M79],
-    ['polyself.js', M80],
-    ['zap.js', M81],
-    ['pager.js', M82],
-    ['version.js', M83],
-    ['sfbase.js', M84],
-    ['sfstruct.js', M85],
-    ['nhlua.js', M86],
-    ['ldblib.js', M87],
-    ['lutf8lib.js', M88],
-    ['lmathlib.js', M89],
-    ['lstrlib.js', M90],
-    ['loslib.js', M91],
-    ['ltablib.js', M92],
-    ['lcorolib.js', M93],
-    ['lbaselib.js', M94],
-    ['nhlsel.js', M95],
-    ['rect.js', M96],
-    ['priest.js', M97],
-    ['minion.js', M98],
-    ['steal.js', M99],
-    ['dogmove.js', M100],
-    ['apply.js', M101],
-    ['music.js', M102],
-    ['detect.js', M103],
-    ['artifact.js', M104],
-    ['steed.js', M105],
-    ['mon.js', M106],
-    ['attrib.js', M107],
-    ['ball.js', M108],
-    ['uhitm.js', M109],
-    ['mcastu.js', M110],
+    ['lobject.js', M50],
+    ['lparser.js', M51],
+    ['ltm.js', M52],
+    ['lvm.js', M53],
+    ['ltable.js', M54],
+    ['llex.js', M55],
+    ['lctype.js', M56],
+    ['lcode.js', M57],
+    ['lopcodes.js', M58],
+    ['lauxlib.js', M59],
+    ['lapi.js', M60],
+    ['topl.js', M61],
+    ['unixtty.js', M62],
+    ['ioctl.js', M63],
+    ['getline.js', M64],
+    ['wintty.js', M65],
+    ['pray.js', M66],
+    ['dbridge.js', M67],
+    ['mkobj.js', M68],
+    ['mondata.js', M69],
+    ['vision.js', M70],
+    ['worm.js', M71],
+    ['sfbase.js', M72],
+    ['sfstruct.js', M73],
+    ['mon.js', M74],
+    ['getpos.js', M75],
+    ['objnam.js', M76],
+    ['questpgr.js', M77],
+    ['artifact.js', M78],
+    ['steed.js', M79],
+    ['dogmove.js', M80],
+    ['hack.js', M81],
+    ['save.js', M82],
+    ['mdlib.js', M83],
+    ['date.js', M84],
+    ['zap.js', M85],
+    ['mkmaze.js', M86],
+    ['invent.js', M87],
+    ['mthrowu.js', M88],
+    ['wield.js', M89],
+    ['pickup.js', M90],
+    ['polyself.js', M91],
+    ['read.js', M92],
+    ['minion.js', M93],
+    ['steal.js', M94],
+    ['track.js', M95],
+    ['engrave.js', M96],
+    ['version.js', M97],
+    ['role.js', M98],
+    ['apply.js', M99],
+    ['music.js', M100],
+    ['potion.js', M101],
+    ['pager.js', M102],
+    ['attrib.js', M103],
+    ['priest.js', M104],
+    ['sp_lev.js', M105],
+    ['detect.js', M106],
+    ['monmove.js', M107],
+    ['mhitm.js', M108],
+    ['eat.js', M109],
+    ['rumors.js', M110],
     ['sit.js', M111],
     ['fountain.js', M112],
     ['do_wear.js', M113],
     ['wizard.js', M114],
-    ['track.js', M115],
-    ['mkroom.js', M116],
-    ['mklev.js', M117],
-    ['dig.js', M118],
-    ['shknam.js', M119],
-    ['eat.js', M120],
-    ['rumors.js', M121],
-    ['read.js', M122],
-    ['mail.js', M123],
-    ['monmove.js', M124],
-    ['mhitm.js', M125],
-    ['muse.js', M126],
-    ['timeout.js', M127],
-    ['dokick.js', M128],
-    ['sp_lev.js', M129],
-    ['selvar.js', M130],
-    ['nhlobj.js', M131],
-    ['mplayer.js', M132],
-    ['mkmap.js', M133],
-    ['write.js', M134],
-    ['cfgfiles.js', M135],
-    ['mdlib.js', M136],
-    ['date.js', M137],
-    ['iactions.js', M138],
-    ['wintty.js', M139],
-    ['ioctl.js', M140],
-    ['rip.js', M141],
-    ['getline.js', M142],
-    ['wizcmds.js', M143],
-    ['u_init.js', M144],
+    ['ball.js', M115],
+    ['uhitm.js', M116],
+    ['mcastu.js', M117],
+    ['muse.js', M118],
+    ['timeout.js', M119],
+    ['dig.js', M120],
+    ['shknam.js', M121],
+    ['dokick.js', M122],
+    ['lock.js', M123],
+    ['mkroom.js', M124],
+    ['mklev.js', M125],
+    ['rect.js', M126],
+    ['nhlsel.js', M127],
+    ['selvar.js', M128],
+    ['nhlobj.js', M129],
+    ['mplayer.js', M130],
+    ['mkmap.js', M131],
+    ['write.js', M132],
+    ['mail.js', M133],
+    ['iactions.js', M134],
+    ['rip.js', M135],
+    ['ldump.js', M136],
+    ['lutf8lib.js', M137],
+    ['lmathlib.js', M138],
+    ['lstrlib.js', M139],
+    ['loslib.js', M140],
+    ['ltablib.js', M141],
+    ['lcorolib.js', M142],
+    ['lbaselib.js', M143],
+    ['earlyarg.js', M144],
+    ['u_init.js', M145],
 ];
 
 // ---------------------------------------------------------------- snapshot --

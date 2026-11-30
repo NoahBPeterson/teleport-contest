@@ -115,7 +115,13 @@ function bytesToB64(u) {
  * @param {{seed: number|string, datetime: string, nethackrc: string,
  *          moves: string, storage?: object, trace?: boolean,
  *          stdoutSink?: (s: string) => void,
- *          waitForKey?: () => number}} opts
+ *          waitForKey?: () => number, tzOffset?: number,
+ *          onGraph?: (bundle: object) => void}} opts
+ *   tzOffset: Phase II clock zone, minutes to ADD to local time to get UTC
+ *             (a fixed offset, no DST). Omitted: Phase I's America/New_York.
+ *   onGraph:  called once with the generated bundle's exports before main()
+ *             runs, so a driver (phase2-adapter.mjs) can read the RNG log and
+ *             the C state of the very graph this game plays in.
  * @returns {Promise<{screens: string[], cursors: Array, animFramesByStep: Array,
  *          rngLog: string[], stdout: string, exitCode: number|null, error: Error|null}>}
  */
@@ -725,7 +731,10 @@ export async function runBootGame(opts) {
   // that reproduces the recording. Wall-clock-only consumers (night(),
   // yyyymmddhhmmss(), phase_of_the_moon()) round-trip unchanged because
   // localtime()/mktime() below use the same constant.
-  const REC_UTC_OFFSET_SEC = -4 * 3600;
+  // Phase II gives every game its own fixed zone (config.tzOffset, minutes to
+  // add to local time to get UTC); the recorder runs it as a DST-free zone.
+  const FIXED_TZ_MIN = Number.isInteger(opts.tzOffset) ? opts.tzOffset : null;
+  const REC_UTC_OFFSET_SEC = FIXED_TZ_MIN === null ? -4 * 3600 : -FIXED_TZ_MIN * 60;
 
   g.time = (tloc) => { __trace('time');
     const t = BigInt(Math.floor(Date.UTC(
@@ -769,6 +778,7 @@ export async function runBootGame(opts) {
   // getyear() all route through it), so memoising by time_t matters too.
   const __ltG = (globalThis.__c2jsLocaltime ||= { fmt: null, cache: new Map() });
   function ltFields(sec) {
+    if (FIXED_TZ_MIN !== null) return fixedZoneFields(sec);
     let f = __ltG.cache.get(sec);
     if (f) return f;
     __ltG.fmt ||= new Intl.DateTimeFormat('en-US', {
@@ -802,6 +812,16 @@ export async function runBootGame(opts) {
     };
     __ltG.cache.set(sec, f);
     return f;
+  }
+  // Phase II: local time is UTC shifted by the fixed offset; never DST. The
+  // zone abbreviation is the POSIX numeric form the recorder's Etc/GMT zone
+  // reports ("-05", "+0530").
+  function fixedZoneFields(sec) {
+    const gmtoff = -FIXED_TZ_MIN * 60;
+    const a = Math.abs(gmtoff), hh = String(Math.floor(a / 3600)).padStart(2, '0');
+    const mm = Math.floor(a / 60) % 60;
+    const name = (gmtoff < 0 ? '-' : '+') + hh + (mm ? String(mm).padStart(2, '0') : '');
+    return { ...utcFields(sec + gmtoff), gmtoff, zone: cptr.lit(name) };
   }
   g.localtime = (tp) => makeTm(ltFields(Number(cptr.ldI64(tp))), __tmStatic);
   g.localtime_r = (tp, out) => makeTm(ltFields(Number(cptr.ldI64(tp))), out);
@@ -1060,6 +1080,7 @@ export async function runBootGame(opts) {
   let rngLog = [];
   try {
     const um = await import('../generated/unixmain.js');
+    if (opts.onGraph) opts.onGraph(um);
     // After unixmain.js, so the generated graph's cyclic init order is the one
     // it has always had; before main(), so the first level generated already
     // sees the ports. A registry with nothing in it leaves luaPort inert.

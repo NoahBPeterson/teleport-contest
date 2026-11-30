@@ -4453,6 +4453,9 @@ export class Emitter {
         return { code: `${n.opcode}${this.group(e, PREC.unary)}`, prec: PREC.unary, rep: 'val', ...(n.opcode === '!' ? { bool: true } : {}) };
       }
       case '&': { // address-of
+        // &(v) is &v: macros parenthesise their arguments (Lua 5.5 addbuff)
+        let sub = n.inner[0];
+        while (sub.kind === 'ParenExpr') sub = sub.inner[0];
         // register cross-file refs (the branches below can emit the name
         // without going through expr_DeclRefExpr, e.g. boxed globals)
         if (sub.kind === 'DeclRefExpr') {
@@ -8023,7 +8026,8 @@ export class Emitter {
         if (!arrayParts(q) && (q.includes('*') || parseType(q).cls !== 'record' || self.isEnumType(q))) { self.boxedVars.add(n.name); (self.boxQual ||= new Map()).set(n.name, q); }
       }
       if (n.kind === 'UnaryOperator' && n.opcode === '&') {
-        const sub = n.inner[0];
+        let sub = n.inner[0];
+        while (sub.kind === 'ParenExpr') sub = sub.inner[0];  // &(v) is &v
         if (sub.kind === 'DeclRefExpr') {
           // strip qualifiers before the record test ("const struct x" IS a record).
           // Resolve typedefs with the shared desugar — the slim IR often has only

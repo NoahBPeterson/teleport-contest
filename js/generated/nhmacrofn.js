@@ -227,6 +227,14 @@ export function Is_pudding(o) {
 /** C: include/align.h — the `Msa2amask(x)` macro body */
 export function Msa2amask(x) { return (((x) == 3) ? 4 : (x)); }
 
+/** C: include/monst.h — the `PARKEDMONSTER(mon)` macro body */
+export function PARKEDMONSTER(mon) {
+    return (cptr.ldBits(cptr.add((mon), $monst_isgd), 6, 1, 0) | 0 &&
+        cptr.ldI16o((mon), $monst_mx) == 0
+        ? 1
+        : 0);
+}
+
 /** C: include/global.h — the `SET__IS_VALUE_VALID(s)` macro body */
 export function SET__IS_VALUE_VALID(s) {
     return ((s < NHC.set_in_sysconf) || (s > NHC.set_wiznofuz) ? 1 : 0);
@@ -834,7 +842,7 @@ export function glyph_is_normal_male_monster(glyph) {
 /** C: include/display.h — the `glyph_is_normal_piletop_obj(glyph)` macro body */
 export function glyph_is_normal_piletop_obj(glyph) {
     return ((glyph) == NHC.GLYPH_OBJ_PILETOP_OFF ||
-        ((glyph) > ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
+        ((glyph) >= ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
             (glyph) < ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.NUM_OBJECTS) | 0))
         ? 1
         : 0);
@@ -846,7 +854,7 @@ export function glyph_is_object(glyph) {
         ((glyph) >= ((NHC.GLYPH_OBJ_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
             (glyph) < ((NHC.GLYPH_OBJ_OFF + NHC.NUM_OBJECTS) | 0)) ||
         ((glyph) == NHC.GLYPH_OBJ_PILETOP_OFF ||
-            ((glyph) > ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
+            ((glyph) >= ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
                 (glyph) < ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.NUM_OBJECTS) | 0)))) ||
         (((glyph) > NHC.GLYPH_OBJ_OFF &&
             (glyph) < ((NHC.GLYPH_OBJ_OFF + NHC.FIRST_OBJECT - 1) | 0)) ||
@@ -1012,11 +1020,11 @@ export function glyph_to_obj(glyph) {
                     ((glyph) >= ((NHC.GLYPH_OBJ_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
                         (glyph) < ((NHC.GLYPH_OBJ_OFF + NHC.NUM_OBJECTS) | 0)) ||
                     ((glyph) == NHC.GLYPH_OBJ_PILETOP_OFF ||
-                        ((glyph) > ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
+                        ((glyph) >= ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
                             (glyph) < ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.NUM_OBJECTS) | 0))))
                     ? (((glyph) -
                         (((glyph) == NHC.GLYPH_OBJ_PILETOP_OFF ||
-                            ((glyph) > ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
+                            ((glyph) >= ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.FIRST_OBJECT - 1) | 0) &&
                                 (glyph) < ((NHC.GLYPH_OBJ_PILETOP_OFF + NHC.NUM_OBJECTS) | 0)))
                             ? NHC.GLYPH_OBJ_PILETOP_OFF
                             : NHC.GLYPH_OBJ_OFF)) | 0)
