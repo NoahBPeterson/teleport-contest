@@ -9,6 +9,7 @@
 
 import { MainThreadEngine } from '../boot/main-thread-engine.mjs';
 import { asRecorded, decodeFrame } from './screen.mjs';
+import { takeModsOption } from './mods-option.mjs';
 
 /** Where the judge's game keeps its options file unless config.configfile_path says otherwise. */
 const DEFAULT_CONFIGFILE_PATH = '/home/rodney/.nethackrc';
@@ -33,11 +34,14 @@ export class GameSession {
      */
     static async launch(config, context = {}) {
         const session = new GameSession(config);
+        // `mods` is for the extension host, not NetHack (mods-option.mjs).
+        const { rc, mods } = takeModsOption(config.nethackrc);
+        session.mods = mods;
         const engine = new MainThreadEngine({
             seed: config.seed,
             datetime: config.datetime,
             tzOffset: config.tzOffset ?? 0,
-            nethackrc: config.nethackrc || '',
+            nethackrc: rc,
             // The rc file lives at configfile_path (shown in option errors and help).
             home: dirname(config.configfile_path ?? DEFAULT_CONFIGFILE_PATH),
             unixUser: config.unix_username,
@@ -52,6 +56,7 @@ export class GameSession {
     constructor(config) {
         this.config = config;
         this.engine = null;
+        this.mods = null;           // module ids the rc's `mods` option enables, or null
         this.graph = null;          // view of the module graph this game runs in
         this.rngSeen = 0;           // how much of the PRNG log earlier observations returned
         this.countTyped = false;    // digits of a command count typed at the prompt
