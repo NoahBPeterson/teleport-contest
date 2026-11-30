@@ -152,7 +152,10 @@ const GRAPH_DIR = '../generated-y/';
 async function graphView(cptr) {
   const [decl, rnd, NHC, FLD] = await Promise.all(
     ['decl.js', 'rnd.js', 'nhconst.js', 'nhfield.js'].map((f) => import(GRAPH_DIR + f)));
-  return { decl, getRngLog: rnd.getRngLog, NHC, FLD, cptr };
+  // load(): any other module of this game's graph (monst.js, objects.js, ...),
+  // the same instances the game runs on; a forked graph's tag is carried along.
+  const load = (file) => import(GRAPH_DIR + file);
+  return { decl, getRngLog: rnd.getRngLog, NHC, FLD, cptr, load };
 }
 
 export async function runBootGame(opts) {

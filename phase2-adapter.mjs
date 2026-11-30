@@ -21,7 +21,7 @@ export async function importLivesnap(record, config, context = {}) {
 function judgeFacing(session) {
     return {
         step: (key) => session.step(key),
-        exportLivesnap: async () => { throw new Error('exportLivesnap: not implemented yet'); },
+        exportLivesnap: () => session.exportLivesnap(),
         close: () => session.close(),
     };
 }

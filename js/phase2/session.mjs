@@ -11,6 +11,7 @@ import { MainThreadEngine } from '../boot/main-thread-engine.mjs';
 import { asRecorded, decodeFrame } from './screen.mjs';
 import { takeModsOption } from './mods-option.mjs';
 import { UndoHistory, UNDO_MARK } from './undo.mjs';
+import { exportLivesnap } from './livesnap/export.mjs';
 
 /** Where the judge's game keeps its options file unless config.configfile_path says otherwise. */
 const DEFAULT_CONFIGFILE_PATH = '/home/rodney/.nethackrc';
@@ -107,6 +108,12 @@ export class GameSession {
             animationFrames.push(...obs.animationFrames);
         }
         return { ...obs, rng, animationFrames };
+    }
+
+    /** The game as a Livesnap record (livesnap/export.mjs); only at a command boundary. */
+    async exportLivesnap() {
+        if (this.history.lastObs?.phase !== 'command') throw new Error('exportLivesnap: not at a command boundary');
+        return exportLivesnap(this);
     }
 
     async close() {
