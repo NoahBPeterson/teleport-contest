@@ -439,6 +439,13 @@ function clearLevel(cs) {
     for (const a of wormStatics(cs)) a.buf.fill(0);
 }
 
+/** A part's entities / ordering with every collection a canonical record elides as its default. */
+const entitiesOf = (part) => ({ objects: {}, monsters: {}, traps: {}, engravings: {}, stairs: {}, regions: {},
+    lightSources: {}, worms: {}, timers: {}, cemetery: [], shopDamage: [], ...part.entities });
+const orderingOf = (part) => ({ monsters: [], floorObjects: [], buriedObjects: [], piles: [], traps: [], engravings: [],
+    stairs: [], regions: [], lightSources: [], worms: [], migratingMonsters: [], migratingObjects: [], billObjects: [],
+    followersInTransit: [], ...part.ordering });
+
 /** A grid cell of svl.level.objects / .monsters: [x][y] of ROWNO pointers per column. */
 const cell = (base, [x, y]) => base + 8 * (x * ROWNO + y);
 
@@ -452,12 +459,12 @@ export function createEntities(ctx) {
         [d.gm, F.instance_globals_m_migrating_objs], [d.gm, F.instance_globals_m_mydogs], [d.gb, F.instance_globals_b_billobjs],
         [d.gg, F.instance_globals_g_gmst_invent], [d.gt, F.instance_globals_t_timer_base], [d.gl, F.instance_globals_l_light_base]])
         cs.setPtr(g, off, null);
-    const parts = Object.values(ctx.parts).filter((p) => p.entities);
-    for (const { entities: E } of parts) {
+    const parts = Object.values(ctx.parts).filter((p) => p.partId !== 'presentation').map(entitiesOf);
+    for (const E of parts) {
         for (const id in E.objects) refs.objects.set(id, calloc(cs, F.sizeof_obj));
         for (const id in E.monsters) refs.monsters.set(id, calloc(cs, F.sizeof_monst));
     }
-    for (const { entities: E } of parts) {
+    for (const E of parts) {
         for (const [id, r] of Object.entries(E.objects)) {
             const obj = refs.objects.get(id);
             cs.setI32(obj, F.obj_o_id, num(id));
@@ -469,7 +476,7 @@ export function createEntities(ctx) {
             cs.setPtr(mon, F.monst_minvent, linkObjects(ctx, r.inventory, OBJ_MINVENT, mon));
         }
     }
-    for (const { entities: E } of parts) {
+    for (const E of parts) {
         for (const [id, r] of Object.entries(E.objects)) restoreObject(ctx, refs.objects.get(id), r);
         for (const [id, r] of Object.entries(E.monsters)) restoreMonster(ctx, refs.monsters.get(id), r);
     }
@@ -480,8 +487,8 @@ const timerOwner = (t) => (t.kind === 'level' ? t.target.level : refPart(t.targe
 
 /** The timers kept by `keep(owner)`, as C timer_elements in scheduler.timerQueue order. */
 function timerChain(ctx, keep) {
-    const { cs } = ctx, F = cs.FLD, all = ctx.parts.global.entities.timers;
-    return linkChain(cs, ctx.parts.global.scheduler.timerQueue.map((id) => all[id]).filter((t) => keep(timerOwner(t))).map((t) => {
+    const { cs } = ctx, F = cs.FLD, all = entitiesOf(ctx.parts.global).timers;
+    return linkChain(cs, (ctx.parts.global.scheduler?.timerQueue ?? []).map((id) => all[id]).filter((t) => keep(timerOwner(t))).map((t) => {
         const fe = calloc(cs, 48);
         cs.setI64(fe, F.timer_element_timeout, t.deadline);
         cs.setI64(fe, F.timer_element_tid, num(t.id));
@@ -498,7 +505,7 @@ function timerChain(ctx, keep) {
 function lightChain(ctx, lightRefs) {
     const { cs } = ctx, F = cs.FLD;
     return linkChain(cs, lightRefs.map((r) => {
-        const l = (ctx.parts[refPart(r)] ?? ctx.parts.global).entities.lightSources[refId(r)];
+        const l = entitiesOf(ctx.parts[refPart(r)] ?? ctx.parts.global).lightSources[refId(r)];
         const ls = calloc(cs, 32), isObject = l.target?.$ref.includes('/objects/');
         cs.setI16(ls, F.light_source_range, l.radius);
         cs.setI16(ls, F.light_source_type, isObject ? cs.NHC.LS_OBJECT : cs.NHC.LS_MONSTER);
@@ -510,14 +517,14 @@ function lightChain(ctx, lightRefs) {
 }
 
 /** Global bill objects whose shopkeeper is owned by part `levelId`, in billObjects order. */
-const billsOf = (ctx, levelId) => ctx.parts.global.ordering.billObjects
-    .filter((id) => refPart(ctx.parts.global.entities.objects[id].placement.shopkeeper) === levelId);
+const billsOf = (ctx, levelId) => orderingOf(ctx.parts.global).billObjects
+    .filter((id) => refPart(entitiesOf(ctx.parts.global).objects[id].placement.shopkeeper) === levelId);
 
 /** Link a level part's entities into the live level, in its orderings (8.4). An inactive level
  *  also gets its timers, light sources and bill objects, which savelev() saves with it; the
  *  current level's join the global batch in placeGlobalEntities. */
 export function placeLevelEntities(ctx, part) {
-    const { cs, refs } = ctx, F = cs.FLD, lev = levelOf(cs), E = part.entities, O = part.ordering;
+    const { cs, refs } = ctx, F = cs.FLD, lev = levelOf(cs), E = entitiesOf(part), O = orderingOf(part);
     const mon = (id) => refs.monsters.get(id);
     clearLevel(cs);
     // monsters: fmon in processing order; floor monsters but the steed also on the monster grid
@@ -545,7 +552,7 @@ export function placeLevelEntities(ctx, part) {
         linkChain(cs, O.stairs.map((id) => stairStruct(cs, E.stairs[id])), F.stairway_next));
     placeRegions(ctx, part);
     placeWorms(ctx, part);
-    cs.setPtr(lev, F.dlevel_t_bonesinfo, linkChain(cs, (E.cemetery ?? []).map((c) => {
+    cs.setPtr(lev, F.dlevel_t_bonesinfo, linkChain(cs, E.cemetery.map((c) => {
         const p = calloc(cs, 184);
         putStr(cs, p, F.cemetery_who, c.who);
         putStr(cs, p, F.cemetery_how, c.deathReason);
@@ -555,7 +562,7 @@ export function placeLevelEntities(ctx, part) {
         cs.setI8(p, F.cemetery_bonesknown, +!!c.known);
         return p;
     })));
-    cs.setPtr(lev, F.dlevel_t_damagelist, linkChain(cs, (E.shopDamage ?? []).map((s) => {
+    cs.setPtr(lev, F.dlevel_t_damagelist, linkChain(cs, E.shopDamage.map((s) => {
         const p = calloc(cs, 32), [typ, flags] = terrainFlags(cs, s.originalTerrain);
         cs.setI64(p, F.damage_when, s.createdMove);
         cs.setI64(p, F.damage_cost, s.repairCost);
@@ -576,7 +583,7 @@ export function placeLevelEntities(ctx, part) {
  *  followers in transit, the current level's bill objects, the tutorial's sequestered inventory,
  *  and the active batch of timers and light sources (global and current-level ones). */
 export function placeGlobalEntities(ctx) {
-    const { cs } = ctx, F = cs.FLD, d = cs.decl, g = ctx.parts.global, O = g.ordering;
+    const { cs } = ctx, F = cs.FLD, d = cs.decl, g = ctx.parts.global, O = orderingOf(g);
     const current = ctx.record.game.manifest.currentLevel, active = (part) => !part || part === current;
     const mons = (ids) => linkChain(cs, ids.map((id) => ctx.refs.monsters.get(id)));
     cs.setPtr(d.gi, F.instance_globals_i_invent, linkObjects(ctx, g.hero.inventory, OBJ_INVENT));
@@ -638,7 +645,7 @@ function stairStruct(cs, r) {
 
 /** gr.regions: each gas cloud as create_region() + make_gas_cloud() build it (region.c). */
 function placeRegions(ctx, part) {
-    const { cs } = ctx, F = cs.FLD, NHC = cs.NHC, regions = part.ordering.regions.map((id) => part.entities.regions[id]);
+    const { cs } = ctx, F = cs.FLD, NHC = cs.NHC, regions = orderingOf(part).regions.map((id) => entitiesOf(part).regions[id]);
     const capacity = Math.max(part.regionAllocationCapacity ?? 0, regions.length);
     const table = calloc(cs, 8 * capacity || 8);
     regions.forEach((r, i) => {
@@ -675,8 +682,13 @@ function placeRegions(ctx, part) {
         cs.setI32(reg, F.NhRegion_arg, r.damage);
         cs.setPtr(table, 8 * i, reg);
     });
+    // An inactive level's capacity is the region count of its file (rest_regions() sets
+    // max_regions to it, region.c:815, before dropping the regions whose ttl ran out): save
+    // that many, the missing ones as zeroed ttl-0 regions the load drops again.
+    const count = part.levelId === ctx.record.game.manifest.currentLevel ? regions.length : capacity;
+    for (let i = regions.length; i < count; i++) cs.setPtr(table, 8 * i, calloc(cs, 96));
     cs.setPtr(cs.decl.gr, F.instance_globals_r_regions, table);
-    cs.setI32(cs.decl.svn, F.instance_globals_saved_n_n_regions, regions.length);
+    cs.setI32(cs.decl.svn, F.instance_globals_saved_n_n_regions, count);
     cs.setI32(cs.decl.gm, F.instance_globals_m_max_regions, capacity);
 }
 
@@ -684,8 +696,9 @@ function placeRegions(ctx, part) {
  *  worm's tail segments (all but the head helper) also occupy the monster grid (place_wsegs). */
 function placeWorms(ctx, part) {
     const { cs } = ctx, F = cs.FLD, [heads, tails, growth] = wormStatics(cs), lev = levelOf(cs);
-    for (const id of part.ordering.worms) {
-        const w = part.entities.worms[id], n = num(id), mon = ctx.refs.monsters.get(refId(w.monster));
+    const E = entitiesOf(part);
+    for (const id of orderingOf(part).worms) {
+        const w = E.worms[id], n = num(id), mon = ctx.refs.monsters.get(refId(w.monster));
         const segs = w.segments.map(([x, y]) => {
             const s = calloc(cs, 16);
             cs.setI16(s, F.wseg_wx, x);
@@ -695,7 +708,7 @@ function placeWorms(ctx, part) {
         cs.setPtr(tails, 8 * n, linkChain(cs, segs));
         cs.setPtr(heads, 8 * n, segs.at(-1));
         cs.setI64(growth, 8 * n, w.nextGrowthMove);
-        if (part.entities.monsters[refId(w.monster)].placement === 'floor')
+        if (E.monsters[refId(w.monster)].placement === 'floor')
             for (const pos of w.segments.slice(0, -1)) cs.setPtr(lev, cell(F.dlevel_t_monsters, pos), mon);
     }
 }
