@@ -485212,4 +485212,5 @@ export function statefulModules() { return MODULES.map(([n]) => n); }
 // what js/boot/ imports — one specifier for what were three
 // ==========================================================================
 
-export { main, getRngLog };
+export { main, getRngLog, program_state, iflags, svm };
+export { cptr, NHC, FLD };

@@ -11,5 +11,10 @@
   },
   "engines": {
     "node": ">=22.15.0"
+  },
+  "phase2": {
+    "sources": [
+      "js"
+    ]
   }
 }

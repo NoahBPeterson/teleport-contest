@@ -599,6 +599,8 @@ export class MainThreadEngine {
             nethackrc: this.job.nethackrc || '',
             moves: '',                       // nothing queued: park at the first getchar
             storage: this.job.storage || null,
+            tzOffset: this.job.tzOffset,     // Phase II fixed zone (harness-y)
+            onGraph: this.job.onGraph,       // Phase II adapter's view of the graph
             stdoutSink: frames.sink,
             residentKey,
         }).then(
