@@ -694,6 +694,9 @@ export class MainThreadEngine {
     }
 
     _finish(frames, r, err) {
+        // The graph is handed back below, which empties its PRNG log; keep the
+        // calls of the game's last key for whoever observes it (Phase II rng).
+        this.finalRngLog = r && r.rngLog ? r.rngLog.slice() : null;
         const { last, anim } = frames.take();
         if (last) this.frame = { screen: last.screen, cx: last.cx, cy: last.cy, anim };
         this.exited = true;

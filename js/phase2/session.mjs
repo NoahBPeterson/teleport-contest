@@ -211,7 +211,8 @@ export class GameSession {
 
     _newRngCalls() {
         if (!this.graph) return [];
-        const log = this.graph.getRngLog();
+        // A game that just ended has given its graph back; the engine kept the log.
+        const log = this.engine?.finalRngLog ?? this.graph.getRngLog();
         const calls = [];
         for (let i = this.rngSeen; i < log.length; i++) {
             const call = canonicalRngCall(log[i]);
