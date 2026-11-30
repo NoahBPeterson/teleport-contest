@@ -127,10 +127,6 @@ const BARREL = '__reset.js';
 const BUNDLE_EXPORTS = [
     ['unixmain.js', 'main'],
     ['rnd.js', 'getRngLog'],
-    // Phase II adapter (js/phase2/): command-boundary detection reads these.
-    ['decl.js', 'program_state'],
-    ['decl.js', 'iflags'],
-    ['decl.js', 'svm'],
 ];
 
 /** Delimiters, so the output is greppable and its sections are obvious. */
@@ -815,9 +811,6 @@ export function buildBundle(dirRel) {
         reexports.push(to === name ? name : `${to} as ${name}`);
     }
     L.push(`export { ${reexports.join(', ')} };`);
-    // The graph's own runtime and layout tables: a forked graph has its own
-    // cptr instance, so a driver must read C memory through this one.
-    L.push('export { cptr, NHC, FLD };');
     L.push('');
 
     const text = L.join('\n');

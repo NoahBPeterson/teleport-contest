@@ -44,13 +44,14 @@ export class GameSession {
     constructor(config) {
         this.config = config;
         this.engine = null;
-        this.graph = null;          // the generated bundle this game runs in
+        this.graph = null;          // view of the module graph this game runs in
         this.rngSeen = 0;           // how much of the PRNG log earlier observations returned
         this.countTyped = false;    // digits of a command count typed at the prompt
         this.lastPhase = null;
     }
 
-    /** Called by the harness with the generated module graph, before main() runs. */
+    /** Called by the harness with a view of the game's module graph (js/boot/harness.mjs
+     *  graphView: decl, getRngLog, NHC, FLD, cptr), before main() runs. */
     _attach(graph) {
         this.graph = graph;
         this.rngSeen = graph.getRngLog().length;
@@ -94,7 +95,7 @@ export class GameSession {
     /** 'command' when parse() waits for the first key of a command; see step() for counts. */
     _phase() {
         if (!this.engine || this.engine.exited || !this.graph) return 'terminal';
-        const { cptr, FLD, NHC, program_state, iflags } = this.graph;
+        const { cptr, FLD, NHC, decl: { program_state, iflags } } = this.graph;
         const readingCommand = cptr.ldI32o(program_state, FLD.sinfo_input_state) === NHC.commandInp
             && cptr.ld1uo(iflags, FLD.instance_flags_in_parse) !== 0;
         return readingCommand && !this.countTyped ? 'command' : 'prompt';
@@ -102,13 +103,13 @@ export class GameSession {
 
     _numberPad() {
         if (!this.graph) return false;
-        const { cptr, FLD, iflags } = this.graph;
+        const { cptr, FLD, decl: { iflags } } = this.graph;
         return cptr.ld1uo(iflags, FLD.instance_flags_num_pad) !== 0;
     }
 
     _moves() {
         if (!this.graph) return 0;
-        const { cptr, FLD, svm } = this.graph;
+        const { cptr, FLD, decl: { svm } } = this.graph;
         return Number(cptr.ldI64o(svm, FLD.instance_globals_saved_m_moves));
     }
 

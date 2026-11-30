@@ -101,7 +101,7 @@ export const PRELOAD_PATHS = [
     './main-thread-engine.mjs',
     './harness-y.mjs',
     './reset-realm.mjs',
-    '../generated-y/__bundle.js',
+    '../generated-y/unixmain.js',
 ];
 
 let armed = false;

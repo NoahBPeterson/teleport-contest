@@ -125,6 +125,20 @@ function bytesToB64(u) {
  * @returns {Promise<{screens: string[], cursors: Array, animFramesByStep: Array,
  *          rngLog: string[], stdout: string, exitCode: number|null, error: Error|null}>}
  */
+/** Where this harness's generated tree lives (yieldify rewrites it). */
+const GRAPH_DIR = '../generated/';
+
+/**
+ * The C state a Phase II driver reads, from the same module graph the game
+ * runs in: the globals hub (decl.js), the PRNG log (rnd.js), the enum and
+ * struct-offset tables, and the memory runtime that addresses them.
+ */
+async function graphView(cptr) {
+  const [decl, rnd, NHC, FLD] = await Promise.all(
+    ['decl.js', 'rnd.js', 'nhconst.js', 'nhfield.js'].map((f) => import(GRAPH_DIR + f)));
+  return { decl, getRngLog: rnd.getRngLog, NHC, FLD, cptr };
+}
+
 export async function runBootGame(opts) {
   const seed = String(opts.seed ?? 0);
   const datetime = String(opts.datetime || '20000110090000');
@@ -1080,7 +1094,7 @@ export async function runBootGame(opts) {
   let rngLog = [];
   try {
     const um = await import('../generated/unixmain.js');
-    if (opts.onGraph) opts.onGraph(um);
+    if (opts.onGraph) opts.onGraph(await graphView(cptr));
     // After unixmain.js, so the generated graph's cyclic init order is the one
     // it has always had; before main(), so the first level generated already
     // sees the ports. A registry with nothing in it leaves luaPort inert.

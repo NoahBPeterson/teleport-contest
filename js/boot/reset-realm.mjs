@@ -81,7 +81,7 @@ const IS_BROWSER = typeof globalThis.window !== 'undefined'
 // js/lua-js/*'s 19 static imports, and it is not on the first-frame clock.
 const BUILDS = {
     sync: { harness: './harness.mjs', barrel: '../generated/__reset.js', tag: '' },
-    yield: { harness: './harness-y.mjs', barrel: '../generated-y/__bundle.js', tag: 'y' },
+    yield: { harness: './harness-y.mjs', barrel: '../generated-y/__reset.js', tag: 'y' },
 };
 
 // Fork tags are per *process*: two resettable realms in one process must not
