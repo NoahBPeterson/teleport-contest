@@ -1,0 +1,179 @@
+--- a/include/hack.h
++++ b/include/hack.h
+@@ -40,6 +40,7 @@
+ #include "winprocs.h"
+ #include "vision.h"
+ #include "you.h"
++#include "extmod.h"
+ 
+ #define TELL 1
+ #define NOTELL 0
+--- a/src/role.c
++++ b/src/role.c
+@@ -2266,6 +2266,13 @@
+                 pick4u = 'y'; /* default */
+             else if (pick4u == '@' || pick4u == '*')
+                 pick4u = 'a'; /* similar to '-@' on command line */
++            /* Phase II: '?' opens the Game extensions selector when any
++               module is configured, then asks again (API.md "Module
++               identity and loading") */
++            else if (pick4u == '?'
++                     && ext_hook(EXT_SELECTOR, 0, 0, (genericptr_t) 0,
++                                 (const char *) 0))
++                continue;
+             /* TODO? handle response of '?' */
+         } while (pick4u != 'y' && pick4u != 'n' && pick4u != 'a'); /* [yna] */
+ 
+--- a/win/tty/wintty.c
++++ b/win/tty/wintty.c
+@@ -694,6 +694,12 @@
+                 ct = 0;
+                 break;
+             } /* continue outer loop */
++            /* Phase II: '?' as the first character opens the Game
++               extensions selector; not one of the ten tries */
++            if (c == '?' && !ct
++                && ext_hook(EXT_SELECTOR, 0, 0, (genericptr_t) 0,
++                            (const char *) 0))
++                continue;
+ #if defined(WIN32CON)
+             if (c == '\003')
+                 bail("^C abort.\n");
+--- a/src/allmain.c
++++ b/src/allmain.c
+@@ -796,6 +796,8 @@
+     svc.context.tribute.enabled = TRUE;   /* turn on 3.6 tributes    */
+     svc.context.tribute.tributesz = sizeof(struct tribute_info);
+     get_nhuuid();
++    /* Phase II: import the enabled extension modules */
++    (void) ext_hook(EXT_LOAD, 0, 0, (genericptr_t) 0, (const char *) 0);
+ 
+     for (i = LOW_PM; i < NUMMONS; i++)
+         svm.mvitals[i].mvflags = mons[i].geno & G_NOCORPSE;
+@@ -809,6 +811,8 @@
+     init_dungeons();  /* must be before u_init() to avoid rndmonst()
+                        * creating odd monsters for any tins and eggs
+                        * in hero's initial inventory */
++    (void) ext_hook(EXT_DUNGEON_READY, 0, 0, (genericptr_t) 0,
++                    (const char *) 0); /* Phase II: replacement branch */
+     init_artifacts(); /* before u_init() in case $WIZKIT specifies
+                        * any artifacts */
+     u_init_misc();
+--- a/src/version.c
++++ b/src/version.c
+@@ -202,6 +202,9 @@
+         *--p = ' ';
+         putstr(win, 0, p);
+     }
++    /* Phase II: "Extensions: Quendor 5", the enabled modules */
++    if ((p = (char *) ext_text(EXT_VERSION_LINE, 0, (const char *) 0)) != 0)
++        putstr(win, 0, p);
+ 
+     if (use_dlb) {
+         f = dlb_fopen(OPTIONS_USED, "r");
+--- a/src/dungeon.c
++++ b/src/dungeon.c
+@@ -2381,7 +2381,7 @@
+ 
+             Sprintf(buf, "%c %s: %d",
+                     chr_u_on_lvl(&slev->dlevel),
+-                    slev->proto, depth(&slev->dlevel));
++                    level_label(slev), depth(&slev->dlevel));
+             if (Is_stronghold(&slev->dlevel))
+                 Sprintf(eos(buf), " (tune %s)", svt.tune);
+             if (bymenu)
+@@ -3564,7 +3564,17 @@
+             ADDNTOBUF(nam2, var2);                                      \
+         }                                                               \
+     } while (0)
++
++/* Phase II: a module level's displayName, else its prototype name
++   (API.md "level.displayName") */
++const char *
++level_label(s_level *slev)
++{
++    const char *name = ext_text(EXT_LEVEL_NAME, 0, slev->proto);
+ 
++    return name ? name : slev->proto;
++}
++
+ staticfn void
+ print_mapseen(
+     winid win, mapseen *mptr,
+@@ -3619,7 +3629,7 @@
+         s_level *slev;
+ 
+         if ((slev = Is_special(&mptr->lev)) != 0)
+-            Sprintf(eos(buf), " [%s]", slev->proto);
++            Sprintf(eos(buf), " [%s]", level_label(slev));
+     }
+     /* [perhaps print custom annotation on its own line when it's long] */
+     if (mptr->custom)
+--- a/src/nhlua.c
++++ b/src/nhlua.c
+@@ -2563,9 +2563,15 @@
+         goto give_up;
+     }
+ 
+-    if (!nhl_loadlua(L, name)) {
++    /* Phase II: a module level's builder runs in place of its .lua */
++    switch (ext_hook(EXT_BUILD, 0, 0, (genericptr_t) L, name)) {
++    case 0:
++        if (!nhl_loadlua(L, name))
++            ret = FALSE;
++        break;
++    case 2:
+         ret = FALSE;
+-        goto give_up;
++        break;
+     }
+ 
+  give_up:
+--- a/include/extmod.h
++++ b/include/extmod.h
+@@ -0,0 +1,45 @@
++/* NetHack 5.0	extmod.h */
++/* Phase II JavaScript extension host (phase2/extensions/API.md).
++ *
++ * The C side only declares and calls these; the port defines them in
++ * JavaScript (js/phase2/ext/host.mjs) and binds them as globals, the way
++ * the libc functions are. With no module enabled each one answers "native":
++ * ext_hook() 0, ext_ask() 0, ext_text() NULL, so ordinary games are
++ * unchanged.
++ *
++ *  ext_hook  an event that may run module code (callbacks, builders, the
++ *            selector page); may print, prompt and read keys.
++ *            Returns 0 to let NetHack go on natively, otherwise an
++ *            event-specific answer.
++ *  ext_ask   a synchronous query; never runs module code.
++ *  ext_text  a string the host supplies, or NULL.
++ */
++#ifndef EXTMOD_H
++#define EXTMOD_H
++
++enum ext_event {
++    EXT_SELECTOR = 1, /* '?' at a character prompt: the Game extensions page
++                       * ("Module identity and loading"); 1 = shown */
++    EXT_LOAD,         /* newgame(): selection is final, import the enabled
++                       * modules before any level exists ("Loading") */
++    EXT_DUNGEON_READY, /* after init_dungeons() ("Replacing Sokoban during
++                        * dungeon setup") */
++    EXT_BUILD          /* load_lua(name): a module level's build(api) runs
++                        * where its .lua would ("The first visit to a
++                        * level"); p is the level's lua_State. 0 = not a
++                        * module level, 1 = built, 2 = the builder failed */
++};
++
++enum ext_text_id {
++    EXT_VERSION_LINE = 1, /* "Extensions: Quendor 5" under the #version banner */
++    EXT_LEVEL_NAME        /* a module level's displayName, given its id (s) */
++};
++
++extern int ext_hook(int ev, int a, int b, genericptr_t p, const char *s);
++extern int ext_ask(int q, int a, int b, genericptr_t p);
++extern const char *ext_text(int q, int a, const char *s);
++
++/* dungeon.c: how wizard listings name a special level */
++extern const char *level_label(s_level *);
++
++#endif /* EXTMOD_H */

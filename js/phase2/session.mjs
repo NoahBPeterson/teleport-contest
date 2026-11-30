@@ -13,6 +13,8 @@ import { takeModsOption } from './mods-option.mjs';
 import { UndoHistory, UNDO_MARK } from './undo.mjs';
 import { exportLivesnap } from './livesnap/export.mjs';
 import { importConfig, bootRc, restoreRecord } from './livesnap/import.mjs';
+import { listModules } from './ext/loader.mjs';
+import { ExtensionHost } from './ext/host.mjs';
 
 /** Where the judge's game keeps its options file unless config.configfile_path says otherwise. */
 const DEFAULT_CONFIGFILE_PATH = '/home/rodney/.nethackrc';
@@ -60,6 +62,10 @@ export class GameSession {
         const { rc, mods } = takeModsOption(config.nethackrc);
         this.rc = rc;
         this.mods = mods;           // module ids the rc's `mods` option enables, or null
+        // Extension modules, listed (not yet imported) before character creation;
+        // a broken module.json refuses the game here (ext/loader.mjs).
+        this.extensions = listModules(config.jsModules, mods);
+        this.host = null;           // the current engine's extension host (ext/host.mjs)
         this.storage = storage;
         this.storageGate = null;    // lets the current engine write to storage
         this.engine = null;
@@ -114,6 +120,9 @@ export class GameSession {
      *  graphView: decl, getRngLog, NHC, FLD, cptr), before main() runs. */
     _attach(graph) {
         this.graph = graph;
+        // Each engine gets its own host; with no module configured the harness's
+        // inert ext_* defaults stay and the game is ordinary NetHack.
+        this.host = this.extensions.modules.length ? new ExtensionHost(graph, this.extensions) : null;
         this.rngSeen = graph.getRngLog().length;
     }
 

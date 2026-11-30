@@ -1022,6 +1022,12 @@ export async function runBootGame(opts) {
     if (luaPort) luaPort.tick();
     return inputQueue.shift();
   };
+  // Phase II extension host (include/extmod.h). These defaults answer
+  // "native" (no module enabled); a Phase II session replaces them from
+  // onGraph with its own host's (js/phase2/ext/host.mjs).
+  g.ext_hook = () => 0;
+  g.ext_ask = () => 0;
+  g.ext_text = () => null;
   g.vfprintf = (f, fmt, ap) => { const s = cptr.sprintfCore(fmt, ap && ap.args ? ap.args.slice(ap.i) : []); g.fputs(cptr.lit(s), f); return s.length; };
   g.vprintf = (fmt, ap) => g.vfprintf(g.__stdout, fmt, ap);
   g.fprintf = (f, fmt, ...args) => { const s = cptr.sprintfCore(fmt, args); g.fputs(cptr.lit(s), f); return s.length; };
@@ -1103,7 +1109,9 @@ export async function runBootGame(opts) {
   let rngLog = [];
   try {
     const um = await import('../generated/unixmain.js');
-    if (opts.onGraph) opts.onGraph(await graphView(cptr));
+    // setBootFile: the extension host serves a rewritten dat file (dungeon.lua).
+    const setBootFile = (name, text) => bootFiles.set(HACKDIR_PREFIX + name, new TextEncoder().encode(text));
+    if (opts.onGraph) opts.onGraph({ ...(await graphView(cptr)), setBootFile });
     // After unixmain.js, so the generated graph's cyclic init order is the one
     // it has always had; before main(), so the first level generated already
     // sees the ports. A registry with nothing in it leaves luaPort inert.

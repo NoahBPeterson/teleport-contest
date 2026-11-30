@@ -88,6 +88,10 @@ export async function trampoline(it, nextKey) {
   for (;;) {
     const r = it.next(send);
     if (r.done) return r.value;
+    // Phase II extensions: an extension callback (async JavaScript) is running
+    // inside a C call; the engine waits for its promise, then resumes with the
+    // result (js/phase2/ext/bridge.mjs).
+    if (r.value && r.value.nhYield === 'await') { send = await r.value.promise; continue; }
     if (r.value !== KEY_REQUEST) throw new Error('yield-rt: unexpected yield from the engine');
     if (!nextKey) throw new Error('yield-rt: engine parked with no key source');
     const k = nextKey();

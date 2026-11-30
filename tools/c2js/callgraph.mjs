@@ -79,6 +79,10 @@ export const BLOCKING_SEEDS = [
     id: 'GLOBAL#getchar',
     why: 'harness g.getchar parks (interactive) / ends the run (replay) on an empty input queue — js/boot/harness.mjs:791',
   },
+  {
+    id: 'GLOBAL#ext_hook',
+    why: 'Phase II extension callbacks may print, prompt and read keys — include/extmod.h, js/phase2/ext/host.mjs',
+  },
 ];
 
 /**

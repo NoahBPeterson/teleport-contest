@@ -284,6 +284,8 @@ for (const [key, scan] of G.mods) {
     // 3. getchar is the one blocking leaf; it becomes the one yielding leaf
     ['g.getchar = () => {', 'g.getchar = function* () {'],
     ['const c = waitForKey();', 'const c = yield Y.KEY_REQUEST;'],
+    // 3b. ext_hook is the other blocking leaf (callgraph BLOCKING_SEEDS)
+    ['g.ext_hook = () => 0;', 'g.ext_hook = function* () { return 0; };'],
     // 5. the resident driver needs the same yield seam even without waitForKey
     ['if (waitForKey) {', 'if (waitForKey || opts.residentKey) {'],
     // 4. g.read's fd-0 branch is dead in this build (the transform rewrites
