@@ -18,10 +18,11 @@ import { fileURLToPath } from 'node:url';
 import { loadAst, mainFileDecls } from './ir.mjs';
 import { astPathFor, compileCwdFor, NETHACK_SRC, LUA_SRC } from './ast-dump.mjs';
 import { desugar } from './emit.mjs';
+import { C_ROOT } from './c-root.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const WINTTY_SRC = path.join(repoRoot, 'nethack-c/recorder/win/tty');
-const SYSUNIX_SRC = path.join(repoRoot, 'nethack-c/recorder/sys/unix');
+const WINTTY_SRC = path.join(C_ROOT, 'win/tty');
+const SYSUNIX_SRC = path.join(C_ROOT, 'sys/unix');
 const SKIP_LUA = new Set(['lua.c', 'luac.c', 'onelua.c']);
 
 export function listTargets() {
@@ -33,7 +34,7 @@ export function listTargets() {
     files.push({ name: f.replace(/\.c$/, ''), file: path.join(LUA_SRC, f), group: 'lua' });
   }
   // tty window port + unix glue (boot path)
-  for (const [dir, group] of [[WINTTY_SRC, 'wintty'], [SYSUNIX_SRC, 'sysunix'], [path.join(repoRoot, 'nethack-c/recorder/sys/share'), 'sysshare']]) {
+  for (const [dir, group] of [[WINTTY_SRC, 'wintty'], [SYSUNIX_SRC, 'sysunix'], [path.join(C_ROOT, 'sys/share'), 'sysshare']]) {
     for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.c')).sort()) {
       // unixtty/ioctl: tty mode globals + gettty/settty — the patched gettty
       // seeds erase_char/cbreak semantics the wait loops depend on
@@ -54,11 +55,11 @@ export function listTargets() {
  */
 // headers treated as main-file-equivalent per target (macro code generation)
 const EXTRA_MAIN = {
-  sfstruct: [path.join(repoRoot, 'nethack-c/recorder/include/sfmacros.h')],
-  sfbase: [path.join(repoRoot, 'nethack-c/recorder/include/sfmacros.h')],
+  sfstruct: [path.join(C_ROOT, 'include/sfmacros.h')],
+  sfbase: [path.join(C_ROOT, 'include/sfmacros.h')],
   // artilist.h defines static artilist[]/artifact_names[] per includer
-  artifact: [path.join(repoRoot, 'nethack-c/recorder/include/artilist.h')],
-  mdlib: [path.join(repoRoot, 'nethack-c/recorder/include/artilist.h')],
+  artifact: [path.join(C_ROOT, 'include/artilist.h')],
+  mdlib: [path.join(C_ROOT, 'include/artilist.h')],
 };
 
 export function collectFile(target) {

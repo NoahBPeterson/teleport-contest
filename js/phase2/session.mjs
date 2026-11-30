@@ -168,8 +168,7 @@ export class GameSession {
     /** u.uconduct.reserved1 += 1: the hero resumed play after undoing. */
     raiseUndoConduct() {
         const { cptr, FLD, decl: { u } } = this.graph;
-        // reserved1 is the long after `pets` in struct u_conduct (include/you.h).
-        const at = FLD.you_uconduct + FLD.u_conduct_pets + 8;
+        const at = FLD.you_uconduct + FLD.u_conduct_reserved1;
         cptr.stI64o(u, at, cptr.ldI64o(u, at) + 1n);
     }
 

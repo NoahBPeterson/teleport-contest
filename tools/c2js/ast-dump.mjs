@@ -11,10 +11,11 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { C_ROOT } from './c-root.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-export const NETHACK_SRC = path.join(repoRoot, 'nethack-c/recorder/src');
-export const LUA_SRC = path.join(repoRoot, 'nethack-c/recorder/nhlua/lua/src');
+export const NETHACK_SRC = path.join(C_ROOT, 'src');
+export const LUA_SRC = path.join(C_ROOT, 'nhlua/lua/src');
 export const FIXTURE_SRC = path.join(repoRoot, 'tools/c2js/fixtures');
 export const AST_DIR = path.join(repoRoot, '.cache/c2js/ast');
 

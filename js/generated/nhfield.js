@@ -2717,6 +2717,7 @@ export const u_conduct_literate = 48;
 export const u_conduct_pets = 104;
 export const u_conduct_polypiles = 56;
 export const u_conduct_polyselfs = 64;
+export const u_conduct_reserved1 = 112;
 export const u_conduct_sokocheat = 96;
 export const u_conduct_unvegan = 8;
 export const u_conduct_weaphit = 32;

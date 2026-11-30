@@ -23,6 +23,7 @@ import { Emitter, loadPrelude } from './emit.mjs';
 import { listTargets, collectFile, buildSymbolMap, loadSlimIr, slimIrPath } from './symbols.mjs';
 import { EMIT_VERSION, CONST_NS, CONST_MODULE, MACRO_NS, MACRO_MODULE, FIELD_NS, FIELD_MODULE, FIELD_PREFIX, PROP_MODULE, MACRO_FN_MODULE, MACRO_HELPERS, MACRO_FN_HELPERS, RNG_MODULE, RNG_HELPERS, JS_RESERVED, assertNoAbsolutePaths } from './emit.mjs';
 import { formatSource, wrapImport, fillItems, FMT_ON, FMT_COLS, FMT_STATS } from './jsfmt.mjs';
+import { C_ROOT } from './c-root.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TRANSPILER_VERSION = 'c2js emit v1+batch';
@@ -143,7 +144,7 @@ function writeConstModule(perFile) {
  * The module itself is written after emission, by writeMacroModule().
  */
 function scanMacroDefs() {
-  const dir = path.join(repoRoot, 'nethack-c/recorder/include');
+  const dir = path.join(C_ROOT, 'include');
   const defRe = /^\s*#\s*define\s+([A-Za-z_]\w*)(?!\()\s+(\S+)\s*(?:\/[*/].*)?$/;
   const intRe = /^-?(?:0[xX][0-9a-fA-F]+|\d+)[uUlL]*$/;
   const byKey = new Map(); // "align.h:12" -> [name, value]
@@ -240,7 +241,7 @@ function writeMacroModule(values) {
  * Bodies that are one integer token are excluded — those belong to nhmacro.js.
  */
 function scanMacroExprDefs() {
-  const dir = path.join(repoRoot, 'nethack-c/recorder/include');
+  const dir = path.join(C_ROOT, 'include');
   const defRe = /^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(?![(\w])/;
   const byExtent = new Map();
   for (const f of fs.readdirSync(dir).filter((f) => f.endsWith('.h')).sort()) {
@@ -428,7 +429,7 @@ function calleeNameOf(callNode) {
  * not an expression in any useful sense.
  */
 function scanMacroFnDefs() {
-  const dir = path.join(repoRoot, 'nethack-c/recorder/include');
+  const dir = path.join(C_ROOT, 'include');
   const defRe = /^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)\(([^)]*)\)/;
   const ID = /^[A-Za-z_]\w*$/;
   const byExtent = new Map();
@@ -966,7 +967,7 @@ function writeOut(name, out) {
 }
 
 function buildSingle(name) {
-  let srcFile = path.join(repoRoot, 'nethack-c/recorder/src', `${name}.c`);
+  let srcFile = path.join(C_ROOT, 'src', `${name}.c`);
   if (!fs.existsSync(srcFile)) srcFile = path.join(repoRoot, 'tools/c2js/fixtures', `${name}.c`);
   if (!fs.existsSync(srcFile)) { console.error(`no such source: ${name}.c (looked in src/ and fixtures/)`); process.exit(1); }
   const astPath = astPathFor(srcFile);

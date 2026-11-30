@@ -1,0 +1,16 @@
+--- a/src/insight.c	2026-11-30 14:31:08
++++ b/src/insight.c	2026-11-30 14:31:08
+@@ -2228,6 +2228,13 @@
+         enl_msg(You_, presentverb, pastverb, buf, "");
+     }
+ 
++    /* Phase II undo: the JS port's move history counts in reserved1 each
++       time play resumed after undoing (phase2/UNDO.md, "Undo conduct") */
++    if (u.uconduct.reserved1) {
++        Sprintf(buf, " undo %s", N_times(u.uconduct.reserved1, bufN));
++        enl_msg(You_, "have used", "used", buf, "");
++    }
++
+     show_achievements(final);
+ 
+     /* Pop up the window and wait for a key */

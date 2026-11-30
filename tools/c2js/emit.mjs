@@ -58,6 +58,7 @@ export function OLD(fam) {
   return !!files && files.has(CUR_FILE);
 }
 import { tokenize } from './jslex.mjs';
+import { C_ROOT } from './c-root.mjs';
 
 const TOOLS_DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -183,8 +184,9 @@ function relativizeSourcePaths(text, compileCwd) {
 const HYGIENE_ROOTS = (() => {
   const repo = path.resolve(TOOLS_DIR, '../..');
   const roots = new Set([repo, canonPath(repo)]);
-  const rec = path.join(repo, 'nethack-c/recorder');
-  if (fs.existsSync(rec)) { roots.add(rec); roots.add(canonPath(rec)); }
+  for (const rec of [path.join(repo, 'nethack-c/recorder'), C_ROOT]) {
+    if (fs.existsSync(rec)) { roots.add(rec); roots.add(canonPath(rec)); }
+  }
   return [...roots];
 })();
 
