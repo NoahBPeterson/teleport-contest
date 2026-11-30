@@ -20,6 +20,7 @@ import { runSelector } from './selector.mjs';
 import { replacedDungeonLua } from './dungeon.mjs';
 import { buildTypes, COLORS } from './content.mjs';
 import { builderApi } from './des.mjs';
+import { worldOf, runtimeOps } from './ops.mjs';
 
 /** Events a module may listen to, and how a listener's answer ends the loop (API.md §3). */
 const EVENTS = {
@@ -45,6 +46,9 @@ export class ExtensionHost {
         this.types = { objects: new Map(), monsters: new Map(), likeOtyp: [], likePm: [] }; // content.mjs
         this.descriptions = new Map();       // ledger -> Map "x,y" -> map description (des.mjs)
         this.cmods = null;                   // the transpiled modules the host calls, once loaded
+        this.world = null;                   // ops.mjs worldOf(): views of the C state
+        this.reflections = reflectionOverlays(this);
+        this.framePaint = null;              // permute.mjs: landmarks of the slide frame being drawn
         const g = globalThis;
         g.ext_hook = this.hook.bind(this);
         g.ext_ask = this.ask.bind(this);
@@ -55,10 +59,12 @@ export class ExtensionHost {
     *c() {
         if (!this.cmods) {
             const names = ['termcap', 'wintty', 'windows', 'nhprop', 'display', 'nhmacro', 'objects', 'monst', 'decl',
-                'mondata', 'lapi', 'lauxlib', 'dungeon', 'rnd'];
+                'mondata', 'lapi', 'lauxlib', 'dungeon', 'rnd', 'teleport', 'dothrow', 'mkobj', 'cmd', 'pline', 'attrib',
+                'stairs', 'trap', 'vision', 'mkmaze', 'steed'];
             const mods = yield* awaitPromise(Promise.all(names.map((n) => this.graph.load(`${n}.js`))));
             this.cmods = Object.fromEntries(names.map((n, i) => [n, mods[i]]));
             this.cmods.NHM = this.cmods.nhmacro;
+            this.world = worldOf(this);
         }
         return this.cmods;
     }
@@ -71,8 +77,84 @@ export class ExtensionHost {
         case NHC.EXT_LOAD: yield* this.load(); return 0;
         case NHC.EXT_DUNGEON_READY: this.dungeonReady(); return 0;
         case NHC.EXT_BUILD: return yield* this.build(p, this.graph.cptr.cstr(s));
-        default: return 0;
         }
+        return yield* this.event(ev, a, b, p, s);
+    }
+
+    /**
+     * The section 3 events: build the payload, run the listeners (dispatch),
+     * and turn the deciding answer into the code C expects (extmod.h).
+     */
+    *event(ev, a, b, p, s) {
+        const { NHC, cptr, FLD } = this.graph, w = this.world;
+        if (!w) return 0;
+        const step = () => { const [x, y] = w.heroAt(); return { from: { x, y }, to: { x: a, y: b }, level: w.heroView().level }; };
+        switch (ev) {
+        case NHC.EXT_CMD_BEFORE: {
+            const r = yield* this.dispatch('cmd_before', cptr.cstr(s));
+            return r === false ? 1 : r === 'handled' ? 2 : 0;
+        }
+        case NHC.EXT_HERO_STEP: {
+            if (!this.listeners.hero_step.length) return 0;
+            const move = step();
+            if ((yield* this.dispatch('hero_step', move)) === false) return 1;
+            const [x, y] = w.heroAt();
+            return x !== move.from.x || y !== move.from.y ? 2 : 0;
+        }
+        case NHC.EXT_HERO_BUMP: yield* this.dispatch('hero_bump', step()); return 0;
+        case NHC.EXT_HERO_KICK: return (yield* this.dispatch('hero_kick', step())) === false ? 1 : 0;
+        case NHC.EXT_END_TURN:
+            if (!this.listeners.end_turn.length) return 0;
+            yield* this.dispatch('end_turn', { timeSpent: a !== 0 });
+            yield* this.cmods.display.flush_screen(1); // C has no such flush, having no listeners
+            return 0;
+        case NHC.EXT_LEVEL_LEAVE:
+            yield* this.dispatch('level_leave', undefined);
+            this.reflections.clear(); // transient overlays end with the level
+            return 0;
+        case NHC.EXT_LEVEL_TRAVEL: {
+            const u = w.d.u, at = (off) => ({ dnum: cptr.ldI16o(u, off), dlevel: cptr.ldI16o(u, off + FLD.d_level_dlevel) });
+            const [x, y] = w.heroAt();
+            yield* this.dispatch('level_travel', { from: at(FLD.you_uz0), to: { ...at(FLD.you_uz), x, y }, new_level: a !== 0 });
+            return 0;
+        }
+        case NHC.EXT_LIFESAVE: return (yield* this.dispatch('monster_lifesave', w.monView(p))) === true ? 1 : 0;
+        case NHC.EXT_CHAT: return (yield* this.dispatch('chat', w.monView(p))) === true ? 1 : 0;
+        case NHC.EXT_HERO_ATTACK: {
+            const target = { ...w.monView(p), kind: cptr.cstr(s) };
+            const owned = cptr.ldI32o(cptr.ldPtro(p, FLD.monst_data), FLD.permonst_pmidx) >= NHC.NUMMONS;
+            if (owned && (yield* this.dispatch('attack_monster', target)) === false) return 1;
+            return (yield* this.dispatch('hero_attack_monster', target)) === false ? 1 : 0;
+        }
+        case NHC.EXT_OBJECT_USED: {
+            const r = yield* this.dispatch('object_used', { ...w.objView(p), how: cptr.cstr(s) });
+            return r === true ? 1 : r === 'used_up' ? 2 : 0;
+        }
+        }
+        return 0;
+    }
+
+    /**
+     * Run an event's listeners: enabled modules in config order, each in
+     * registration order, each with its own copy of the payload, until the
+     * event's stop rule (EVENTS) is met. Returns the deciding answer.
+     */
+    *dispatch(event, payload) {
+        const rule = EVENTS[event];
+        for (const { mod, callback } of this.listeners[event]) {
+            let r;
+            try {
+                r = yield* runModule(() => callback(structuredClone(payload)));
+            } catch (e) {
+                if (e?.__bootExit !== undefined) throw e;
+                console.error(`extension module '${mod.listing.id}': ${event} listener failed:`, e);
+                continue;
+            }
+            if (rule === 'false' && (r === false || (event === 'cmd_before' && r === 'handled'))) return r;
+            if (rule === 'true' && (r === true || r === 'used_up')) return r;
+            if (rule === 'string' && typeof r === 'string' && r) return r;
+        }
+        return undefined;
     }
 
     /** ext_ask: a synchronous answer for C; 0 means "native". */
@@ -181,6 +263,35 @@ export class ExtensionHost {
         return { text, symidx, char, color: color === undefined ? -1 : COLORS[color] };
     }
 
+    /**
+     * The map description drawn at (x, y) for `glyph`: only while the glyph
+     * is the square's own background (back_to_glyph, or a dark room over a
+     * room) (API.md "api.des.map_description").
+     */
+    landmarkAt(x, y, glyph) {
+        const { NHC } = this.graph, d = this.descriptionAt(x, y);
+        if (!d) return null;
+        const back = Y.drive(this.cmods.display.back_to_glyph)(x, y);
+        const room = (cmap) => cmap - NHC.S_ndoor + NHC.GLYPH_CMAP_A_OFF; // cmap_a_to_glyph
+        return glyph === back || (glyph === room(NHC.S_darkroom) && back === room(NHC.S_room)) ? d : null;
+    }
+
+    /**
+     * A module monster whose type declares a `color` is drawn in it where it
+     * stands (its glyph is its `like` type's): not on the hero's square or
+     * while hallucinating (API.md "color").
+     */
+    monsterColor(x, y, info) {
+        const { cptr, FLD, NHC } = this.graph, w = this.world;
+        const glyph = cptr.ldI32o(info, 0);
+        if (!this.types.monsters.size || glyph < NHC.GLYPH_MON_OFF || glyph >= NHC.GLYPH_BODY_OFF || glyph === NHC.GLYPH_INVIS_OFF) return;
+        const m = w.c.display.ext_m_at(x, y), [hx, hy] = w.heroAt();
+        if (!m || (x === hx && y === hy) || w.test(NHC.EXT_T_HALLU)) return;
+        const idx = cptr.ldI32o(cptr.ldPtro(m, FLD.monst_data), FLD.permonst_pmidx);
+        const color = [...this.types.monsters.values()].find((t) => t.index === idx)?.spec.color;
+        if (color !== undefined) cptr.stI32o(info, FLD.glyph_info_gm + FLD.glyph_map_sym, COLORS[color]);
+    }
+
     /** The map description at (x, y) on the hero's level, if any. */
     descriptionAt(x, y) {
         if (!this.descriptions.size) return null;
@@ -194,12 +305,11 @@ export class ExtensionHost {
      * or a dark room over a room) (API.md "api.des.map_description").
      */
     mapGlyph(x, y, info) {
-        const { cptr, FLD, NHC } = this.graph;
-        const d = this.descriptionAt(x, y);
+        const { cptr, FLD } = this.graph;
+        this.monsterColor(x, y, info);
+        // A slide frame paints each cell with the landmark of the image cell drawn there (permute.mjs).
+        const d = this.framePaint?.has(`${x},${y}`) ? this.framePaint.get(`${x},${y}`) : this.landmarkAt(x, y, cptr.ldI32o(info, 0));
         if (!d) return 0;
-        const glyph = cptr.ldI32o(info, 0), back = Y.drive(this.cmods.display.back_to_glyph)(x, y);
-        const room = (cmap) => cmap - NHC.S_ndoor + NHC.GLYPH_CMAP_A_OFF; // cmap_a_to_glyph
-        if (glyph !== back && !(glyph === room(NHC.S_darkroom) && back === room(NHC.S_room))) return 0;
         const sym = FLD.glyph_info_gm + FLD.glyph_map_sym;           // struct classic_representation { color, symidx }
         if (d.symidx >= 0) cptr.stI32o(info, sym + FLD.classic_representation_symidx, d.symidx);
         if (d.color >= 0) cptr.stI32o(info, sym, d.color);
@@ -212,6 +322,7 @@ export class ExtensionHost {
     api(mod) {
         const host = this;
         return {
+            ...runtimeOps(host),
             rn2: (n) => host.cmods.rnd.rn2(n),
             on(event, callback) {
                 if (!(event in EVENTS) || typeof callback !== 'function') throw new TypeError(`api.on: no event '${event}'`);
@@ -248,4 +359,29 @@ function savableJson(value) {
     };
     check(JSON.parse(text), 1);
     return text;
+}
+
+/**
+ * api.map.reflect / unreflect overlays (API.md "reflect"): transient, per
+ * level, never in map memory. (Painting them over the target comes with the
+ * reflection drawing; plan P3 follow-up.)
+ */
+function reflectionOverlays(host) {
+    const targets = new Map(); // "x,y" -> [sx, sy]
+    return {
+        clear: () => targets.clear(),
+        *reflect(sx, sy, tx, ty) {
+            const w = host.world;
+            w.need(sx, sy, 'api.map.reflect'); w.need(tx, ty, 'api.map.reflect');
+            targets.set(`${tx},${ty}`, [sx, sy]);
+            const [hx, hy] = w.heroAt();
+            return (hx === sx && hy === sy) || !!w.c.display.ext_m_at(sx, sy) || !!w.objectsAt(sx, sy);
+        },
+        *unreflect(tx, ty) {
+            host.world.need(tx, ty, 'api.map.unreflect');
+            targets.delete(`${tx},${ty}`);
+            yield* host.cmods.display.newsym(tx, ty);
+            return true;
+        },
+    };
 }

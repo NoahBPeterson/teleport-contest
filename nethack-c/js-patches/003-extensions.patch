@@ -183,7 +183,16 @@
                  bail("^C abort.\n");
 --- a/src/allmain.c
 +++ b/src/allmain.c
-@@ -796,6 +796,8 @@
+@@ -562,6 +562,8 @@
+         nhl_pcall_handle(gl.luacore, 1, 0, "moveloop_core", NHLpa_panic);
+         lua_settop(gl.luacore, 0);
+     }
++    (void) ext_hook(EXT_END_TURN, svc.context.move ? 1 : 0, 0, (genericptr_t) 0,
++                    (const char *) 0); /* Phase II */
+ }
+ 
+ staticfn void
+@@ -796,6 +798,8 @@
      svc.context.tribute.enabled = TRUE;   /* turn on 3.6 tributes    */
      svc.context.tribute.tributesz = sizeof(struct tribute_info);
      get_nhuuid();
@@ -192,7 +201,7 @@
  
      for (i = LOW_PM; i < NUMMONS; i++)
          svm.mvitals[i].mvflags = mons[i].geno & G_NOCORPSE;
-@@ -809,6 +811,8 @@
+@@ -809,6 +813,8 @@
      init_dungeons();  /* must be before u_init() to avoid rndmonst()
                         * creating odd monsters for any tins and eggs
                         * in hero's initial inventory */
@@ -304,12 +313,39 @@
                  && objname && !strcmpi(s, objname))
 --- a/src/display.c
 +++ b/src/display.c
-@@ -2693,8 +2693,25 @@
+@@ -2693,8 +2693,52 @@
      }
      glyphinfo->ttychar = gs.showsyms[glyphinfo->gm.sym.symidx];
      glyphinfo->glyph = glyph;
 +    /* Phase II: a module's map description drawn over the background */
 +    (void) ext_ask(EXT_MAP_GLYPH, x, y, (genericptr_t) glyphinfo);
++}
++
++/* Phase II: NetHack's own tests (macros) for the extension host (extmod.h) */
++int
++ext_test(int which, int x, int y)
++{
++    switch (which) {
++    case EXT_T_CANSEE:
++        return isok(x, y) && cansee(x, y);
++    case EXT_T_LIT: /* its own lighting or a light source reaching it */
++        return isok(x, y)
++               && (levl[x][y].lit || (gv.viz_array[y][x] & TEMP_LIT) != 0);
++    case EXT_T_BLIND:
++        return Blind;
++    case EXT_T_HALLU:
++        return Hallucination;
++    case EXT_T_ACCESSIBLE:
++        return isok(x, y) && ACCESSIBLE(levl[x][y].typ);
++    }
++    return 0;
++}
++
++/* Phase II: the monster at (x, y), as m_at() finds it */
++struct monst *
++ext_m_at(int x, int y)
++{
++    return isok(x, y) ? m_at(x, y) : (struct monst *) 0;
  }
  
 +/* Phase II: the type whose glyph draws monster type mndx (extmod.h) */
@@ -352,7 +388,7 @@
      }
 --- a/include/extmod.h
 +++ b/include/extmod.h
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,83 @@
 +/* NetHack 5.0	extmod.h */
 +/* Phase II JavaScript extension host (phase2/extensions/API.md).
 + *
@@ -379,10 +415,28 @@
 +                       * modules before any level exists ("Loading") */
 +    EXT_DUNGEON_READY, /* after init_dungeons() ("Replacing Sokoban during
 +                        * dungeon setup") */
-+    EXT_BUILD          /* load_lua(name): a module level's build(api) runs
++    EXT_BUILD,         /* load_lua(name): a module level's build(api) runs
 +                        * where its .lua would ("The first visit to a
 +                        * level"); p is the level's lua_State. 0 = not a
 +                        * module level, 1 = built, 2 = the builder failed */
++    /* API.md section 3, the event hooks (a, b: a square; p: the monster or
++       object; s: a command name or attack kind) */
++    EXT_CMD_BEFORE,    /* 1 = vetoed, 2 = handled (one turn, no function) */
++    EXT_HERO_STEP,     /* 1 = vetoed, 2 = a listener moved the hero */
++    EXT_HERO_BUMP,
++    EXT_HERO_KICK,     /* 1 = the kick is the module's (one turn) */
++    EXT_END_TURN,      /* a = timeSpent */
++    EXT_LEVEL_LEAVE,
++    EXT_LEVEL_TRAVEL,  /* a = new_level; from is u.uz0 */
++    EXT_LIFESAVE,      /* 1 = a listener saves monster p */
++    EXT_HERO_ATTACK,   /* 1 = refused (attack_monster, hero_attack_monster) */
++    EXT_CHAT,          /* 1 = monster p spoke (one turn) */
++    EXT_OBJECT_USED    /* s = how; 1 = handled, 2 = handled and used up */
++};
++
++/* display.c ext_test(): NetHack's own tests, for the host's api views */
++enum ext_test_id {
++    EXT_T_CANSEE = 1, EXT_T_LIT, EXT_T_BLIND, EXT_T_HALLU, EXT_T_ACCESSIBLE
 +};
 +
 +enum ext_query {
@@ -401,6 +455,8 @@
 +   type has no glyph of its own: it is drawn as its `like` type) */
 +extern int glyph_pm(int);
 +extern int glyph_otyp(int);
++extern int ext_test(int, int, int);
++extern struct monst *ext_m_at(int, int);
 +
 +enum ext_text_id {
 +    EXT_VERSION_LINE = 1, /* "Extensions: Quendor 5" under the #version banner */
@@ -416,3 +472,177 @@
 +extern const char *level_label(s_level *);
 +
 +#endif /* EXTMOD_H */
+--- a/src/cmd.c
++++ b/src/cmd.c
+@@ -460,6 +460,10 @@
+ {
+     return gc.Cmd.extcmd_char;
+ }
++
++/* Phase II: a cmd_before listener answered "handled": the command takes
++   one turn and its function does not run (rhack(), doextcmd()) */
++static boolean ext_handled = FALSE;
+ 
+ staticfn boolean
+ can_do_extcmd(const struct ext_func_tab *extcmd)
+@@ -476,6 +480,13 @@
+             return FALSE;
+         }
+         lua_settop(gl.luacore, 0);
++    }
++    switch (ext_hook(EXT_CMD_BEFORE, 0, 0, (genericptr_t) 0, extcmd->ef_txt)) {
++    case 1:
++        return FALSE; /* vetoed: no message, no time */
++    case 2:
++        ext_handled = TRUE;
++        return TRUE;
+     }
+ 
+     if (!wizard && (ecflags & WIZMODECMD)) {
+@@ -515,7 +526,7 @@
+         /* tell rhack() what command is actually executing */
+         ge.ext_tlist = &extcmdlist[idx];
+ 
+-        retval = (*func)();
++        retval = ext_handled ? (ext_handled = FALSE, ECMD_TIME) : (*func)();
+     } while (func == doextlist);
+ 
+     return retval;
+@@ -3782,7 +3793,8 @@
+                 if ((tlist->flags & CMD_INSANE) != 0)
+                     iflags.sanity_no_check = iflags.sanity_check;
+ 
+-                res = (*func)(); /* perform the command */
++                /* perform the command */
++                res = ext_handled ? (ext_handled = FALSE, ECMD_TIME) : (*func)();
+                 /* if 'func' is doextcmd(), 'tlist' is for Cmd.commands['#']
+                    rather than for the command that doextcmd() just ran;
+                    doextcmd() notifies us what that was via ext_tlist;
+--- a/src/hack.c
++++ b/src/hack.c
+@@ -2841,11 +2841,23 @@
+         }
+ 
+         if (!test_move(u.ux, u.uy, x - u.ux, y - u.uy, DO_MOVE)) {
++            (void) ext_hook(EXT_HERO_BUMP, x, y, (genericptr_t) 0,
++                            (const char *) 0); /* Phase II */
+             if (!svc.context.door_opened) {
+                 svc.context.move = 0;
+                 nomul(0);
+             }
++            return;
++        }
++        /* Phase II: hero_step listeners may refuse the step or move the hero
++           themselves */
++        switch (ext_hook(EXT_HERO_STEP, x, y, (genericptr_t) 0, (const char *) 0)) {
++        case 1:
++            svc.context.move = 0;
++            nomul(0);
+             return;
++        case 2:
++            return;
+         }
+ 
+         /* Is it dangerous to swim in water or lava? */
+--- a/src/dokick.c
++++ b/src/dokick.c
+@@ -1391,6 +1391,9 @@
+         return ECMD_TIME;
+     }
+     gm.maploc = &levl[x][y];
++    /* Phase II: a hero_kick listener may take the kick over */
++    if (ext_hook(EXT_HERO_KICK, x, y, (genericptr_t) 0, (const char *) 0))
++        return ECMD_TIME;
+ 
+     /*
+      * The next five tests should stay in their present order:
+--- a/src/do.c
++++ b/src/do.c
+@@ -1607,6 +1607,8 @@
+         nhl_pcall_handle(gl.luacore, 1, 0, "goto_level", NHLpa_panic);
+         lua_settop(gl.luacore, 0);
+     }
++    (void) ext_hook(EXT_LEVEL_LEAVE, 0, 0, (genericptr_t) 0,
++                    (const char *) 0); /* Phase II */
+ 
+     /* tethered movement makes level change while trapped feasible */
+     if (u.utrap && u.utraptype == TT_BURIEDBALL)
+@@ -2012,6 +2014,8 @@
+     }
+ 
+     (void) pickup(1);
++    (void) ext_hook(EXT_LEVEL_TRAVEL, new, 0, (genericptr_t) 0,
++                    (const char *) 0); /* Phase II; from is u.uz0 */
+     return;
+ }
+ 
+--- a/src/mon.c
++++ b/src/mon.c
+@@ -2893,6 +2893,14 @@
+                       mon_nam(mtmp));
+             mtmp->mhp = 0;
+         }
++    } else if (ext_hook(EXT_LIFESAVE, 0, 0, (genericptr_t) mtmp,
++                        (const char *) 0)) {
++        /* Phase II: a monster_lifesave listener saved it (it says its own
++           words; no genocide check, no wary_dog) */
++        mtmp->mcanmove = 1;
++        mtmp->mfrozen = 0;
++        set_mon_min_mhpmax(mtmp, 10);
++        mtmp->mhp = mtmp->mhpmax;
+     }
+ }
+ 
+--- a/src/uhitm.c
++++ b/src/uhitm.c
+@@ -510,6 +510,10 @@
+         }
+     }
+ 
++    /* Phase II: attack_monster/hero_attack_monster may refuse the blow
++       (the turn is spent) */
++    if (ext_hook(EXT_HERO_ATTACK, 0, 0, (genericptr_t) mtmp, "melee"))
++        return TRUE;
+     /* possibly set in attack_checks;
+        examined in known_hitum, called via hitum or hmonas below */
+     go.override_confirmation = FALSE;
+@@ -823,6 +827,10 @@
+ {
+     boolean result, anger_guards;
+ 
++    /* Phase II: a refused missile does no damage */
++    if ((thrown == HMON_THROWN || thrown == HMON_KICKED)
++        && ext_hook(EXT_HERO_ATTACK, 0, 0, (genericptr_t) mon, "projectile"))
++        return FALSE;
+     anger_guards = (mon->mpeaceful
+                     && (mon->ispriest || mon->isshk || is_watch(mon->data)));
+     result = hmon_hitmon(mon, obj, thrown, dieroll);
+--- a/src/sounds.c
++++ b/src/sounds.c
+@@ -1407,6 +1407,9 @@
+               xresponse);
+         return ECMD_OK;
+     }
++    /* Phase II: a chat listener may speak for the monster (one turn) */
++    if (ext_hook(EXT_CHAT, 0, 0, (genericptr_t) mtmp, (const char *) 0))
++        return ECMD_TIME;
+     return domonnoise(mtmp);
+ }
+ 
+--- a/src/apply.c
++++ b/src/apply.c
+@@ -4231,6 +4231,14 @@
+     if (!retouch_object(&obj, FALSE))
+         return ECMD_TIME; /* evading your grasp costs a turn; just be
+                              grateful that you don't drop it as well */
++    /* Phase II: object_used "apply" listeners */
++    switch (ext_hook(EXT_OBJECT_USED, 0, 0, (genericptr_t) obj, "apply")) {
++    case 1:
++        return ECMD_TIME;
++    case 2:
++        useup(obj);
++        return ECMD_TIME;
++    }
+ 
+     if (obj->oclass == WAND_CLASS)
+         return do_break_wand(obj);
