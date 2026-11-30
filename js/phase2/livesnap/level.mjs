@@ -7,7 +7,7 @@
 // reads as an argument so an off-level export can hand it a restored level.
 
 /** C modules these writers call into (cs.c.<name>). */
-export const C_MODULES = ['dungeon', 'cmd', 'track', 'drawing', 'files', 'save'];
+export const C_MODULES = ['dungeon', 'cmd', 'track', 'worm', 'drawing', 'files', 'save', 'restore', 'vision'];
 
 const COLNO = 80, ROWNO = 21;
 
@@ -351,33 +351,22 @@ function trapKey(cs, t) {
 // ---- hero track and water ------------------------------------------------------
 
 /**
- * HeroTrack: track.c's file-static utrack[UTSZ] ring, utcnt and utpnt, which
- * only gettrack() reaches. gettrack(x, y) scans back from the newest slot and
- * returns the first within one square, so any query next to a slot yields a
- * pointer into utrack. Slots are zeroed by initrack() and a hero is never at
- * x 0, so the count is the first all-zero slot (or UTSZ once full); until then
- * utpnt equals utcnt. When full, the newest slot is one every neighbour of
- * its square finds first; of those candidates, the one nearest the hero
- * (settrack() records the hero's square each turn) is taken.
+ * File statics of a C module that starts with them all zeroed (track.c,
+ * worm.c): the generated module hands them out only to its reset hook
+ * __captureState(S), so borrow it with an S that records each one and returns,
+ * as the reset snapshot, the zeroed value the game starts with.
  */
+export function moduleStatics(cs, module) {
+    const out = [];
+    cs.c[module].__captureState((v) => (out.push(v),
+        v.isBox ? { t: 3, v, inner: { t: 0, v: 0 } } : { t: 2, v, b: new Uint8Array(v.buf.length) }));
+    return out;
+}
+
+/** HeroTrack: track.c's utcnt, utpnt and utrack[UTSZ] ring. */
 function heroTrack(cs) {
-    const UTSZ = 100, track = cs.c.track, F = cs.FLD;
-    let ring = null;
-    for (let i = 0; !ring && i < COLNO * ROWNO; i++) ring = track.gettrack(i % COLNO, Math.floor(i / COLNO));
-    const slots = ring ? coords(cs, { buf: ring.buf, off: 0 }, UTSZ) : Array.from({ length: UTSZ }, () => [0, 0]);
-    const empty = slots.findIndex(([x, y]) => x === 0 && y === 0);
-    const count = empty < 0 ? UTSZ : empty;
-    let nextIndex = count;
-    if (count === UTSZ) {
-        const hx = cs.i16(cs.decl.u), hy = cs.i16(cs.decl.u, F.you_uy);
-        const fromHero = (k) => Math.max(Math.abs(slots[k][0] - hx), Math.abs(slots[k][1] - hy));
-        const newest = (k) => [-1, 0, 1].every((dx) => [-1, 0, 1].every((dy) => {
-            const found = (dx || dy) && track.gettrack(slots[k][0] + dx, slots[k][1] + dy);
-            return !(dx || dy) || found?.off === k * F.sizeof_coord;
-        }));
-        nextIndex = 1 + [...slots.keys()].sort((a, b) => fromHero(a) - fromHero(b)).find(newest);
-    }
-    return { capacity: UTSZ, count, nextIndex, slots };
+    const [count, next, ring] = moduleStatics(cs, 'track');
+    return { capacity: 100, count: count.v, nextIndex: next.v, slots: coords(cs, ring, 100) };
 }
 
 /**
@@ -434,11 +423,15 @@ function saveLive(cs, ledger, mode) {
 /** Build a level document's map, rooms, doors and flags in the live level structures. */
 export function restoreLevel(ctx, part) {
     const { cs } = ctx, { decl: { u, svl, svr, svn, gn, gd, svd, svu, sve, gm, gr }, FLD: F } = cs;
-    const ledger = part.identity.ledger;
+    const ledger = part.identity.ledger, moves = F.instance_globals_saved_m_moves;
     // The level's address becomes u.uz, as when the hero is on it (savelev() and its clean-up read it).
-    const uz = cs.at(u, F.you_uz);
-    cs.setI16(uz, 0, cs.run(cs.c.dungeon.ledger_to_dnum(ledger)));
-    cs.setI16(uz, F.d_level_dlevel, cs.run(cs.c.dungeon.ledger_to_dlev(ledger)));
+    setHeroLevel(cs, ledger);
+    // An inactive level is rebuilt and saved at the move it was left, its lastActiveMove, as when the hero
+    // left it: savelev() stamps the file with svm.moves and stores pet and region times relative to it.
+    if (part.levelId !== ctx.record.game.manifest.currentLevel) {
+        ctx.liveMoves ??= cs.i64(cs.decl.svm, moves);
+        cs.setI64(cs.decl.svm, moves, part.lastActiveMove);
+    }
     // Free whatever level is live now (the boot game's, or the previous one), leaving no file behind;
     // svl.level_info[ledger].flags (VISITED, LFILE_EXISTS: the dungeon restorer's) are kept as they were.
     const info = cs.at(svl, F.instance_globals_saved_l_level_info + ledger), infoFlags = cs.u8(info);
@@ -478,18 +471,19 @@ export function restoreLevel(ctx, part) {
 }
 
 /**
- * Save the live level to its level file and clear it, as leaving a level does.
- * savelev() stamps the file with svo.omoves while program_state.restoring is
- * REST_LEVELS, which carries the level's lastActiveMove.
+ * Save the live level to its level file and clear it, as leaving a level does,
+ * then set svm.moves back to the game's current move (see restoreLevel()).
  */
-export async function saveLevelFile({ cs }, part) {
-    const { decl: { program_state: ps, svo }, FLD: F } = cs, omoves = F.instance_globals_saved_o_omoves;
-    const restoring = cs.i32(ps, F.sinfo_restoring), moves = cs.i64(svo, omoves);
-    cs.setI32(ps, F.sinfo_restoring, cs.NHC.REST_LEVELS);
-    cs.setI64(svo, omoves, part.lastActiveMove);
-    saveLive(cs, part.identity.ledger, WRITING | FREEING);
-    cs.setI32(ps, F.sinfo_restoring, restoring);
-    cs.setI64(svo, omoves, moves);
+export async function saveLevelFile(ctx, part) {
+    saveLive(ctx.cs, part.identity.ledger, WRITING | FREEING);
+    ctx.cs.setI64(ctx.cs.decl.svm, ctx.cs.FLD.instance_globals_saved_m_moves, ctx.liveMoves);
+}
+
+/** u.uz := the level of ledger number `ledger`. */
+function setHeroLevel(cs, ledger) {
+    const uz = cs.at(cs.decl.u, cs.FLD.you_uz);
+    cs.setI16(uz, 0, cs.run(cs.c.dungeon.ledger_to_dnum(ledger)));
+    cs.setI16(uz, cs.FLD.d_level_dlevel, cs.run(cs.c.dungeon.ledger_to_dlev(ledger)));
 }
 
 function setCoord(cs, p, x, y) { cs.setI16(p, 0, x); cs.setI16(p, cs.FLD.coord_y, y); }
@@ -590,23 +584,12 @@ function restoreMap(cs, map, level, lastSeen) {
     }
 }
 
-/**
- * track.c's file-static ring, rebuilt by replaying settrack(), which records
- * u.ux,u.uy: once per counted slot, and once full, again over slots 0..
- * until utpnt is nextIndex. A worn stealth ring would stop settrack(), so the
- * ring slots are emptied for the replay.
- */
+/** track.c's utcnt, utpnt and utrack[] from a HeroTrack. */
 function restoreTrack(cs, track) {
-    const { decl: { u, uleft, uright }, FLD: F } = cs, saved = [cs.i16(u), cs.i16(u, F.you_uy), uleft.v, uright.v];
-    uleft.v = uright.v = null;
-    cs.c.track.initrack();
-    const replays = track.count === track.capacity ? track.capacity + track.nextIndex % track.capacity : track.count;
-    for (let k = 0; k < replays; k++) {
-        setCoord(cs, u, ...track.slots[k % track.capacity]); // u.ux, u.uy
-        cs.c.track.settrack();
-    }
-    setCoord(cs, u, saved[0], saved[1]);
-    [uleft.v, uright.v] = saved.slice(2);
+    const [count, next, ring] = moduleStatics(cs, 'track');
+    count.v = track.count;
+    next.v = track.nextIndex;
+    track.slots.forEach(([x, y], i) => setCoord(cs, cs.elem(ring, i, cs.FLD.sizeof_coord), x, y));
 }
 
 /** svb.bbubbles..ge.ebubbles and the svx/svy bounds from a WaterLevelState (null: none). */
@@ -685,4 +668,80 @@ export function glyphNumber(cs, g) {
         }
     }
     return K.GLYPH_UNEXPLORED_OFF;
+}
+
+// ---- inactive levels (export.mjs) ---------------------------------------------------
+
+/** Ledger numbers of the generated levels other than the hero's that have a level file (level_info LFILE_EXISTS). */
+export function savedLedgers(ctx) {
+    const { cs } = ctx, info = cs.at(cs.decl.svl, cs.FLD.instance_globals_saved_l_level_info);
+    const here = currentLedger(ctx), last = cs.run(cs.c.dungeon.maxledgerno());
+    return Array.from({ length: last }, (_, i) => i + 1).filter((l) => l !== here && cs.u8(info, l) & 4);
+}
+
+/**
+ * Run `build` with the inactive level `ledger` read from its level file into
+ * the live level structures by getlev(), as goto_level() does, then put the
+ * game back exactly as it was: every decl.js global struct and box, and the
+ * track.c and worm.c statics, are snapshotted first and copied back after.
+ *
+ * - Timers and light sources are one global list each; only the entries that
+ *   are not the current level's (`local.timers` / `local.lights`, flags in
+ *   list order) stay listed while the other level is in, as savelev() would
+ *   leave them, and the lists are relinked as they were afterwards.
+ * - getlev() runs twice. The first read only learns the level's saved
+ *   timestamp (svo.omoves); the second runs with svm.moves set to it and
+ *   program_state.restoring = REST_LEVELS, so no time passes for the level
+ *   (no monster catch-up, no region ageing, pet times not shifted) and its
+ *   lastActiveMove reads as that timestamp. Neither draws a random number
+ *   (except mv_bubble()'s rn2(6) on an inactive Plane of Air).
+ */
+export function withLevelLoaded(ctx, ledger, local, build) {
+    const { cs } = ctx, { decl: d, FLD: F } = cs;
+    const saved = [...new Set([...Object.values(d), ...moduleStatics(cs, 'track'), ...moduleStatics(cs, 'worm')])]
+        .flatMap((v) => (v?.isBox ? [[v, v.v]] : v?.buf instanceof Uint8Array ? [[v, v.buf.slice()]] : []));
+    const chain = (g, off) => [cs.at(g, off), [...cs.chain(cs.ptr(g, off), 0)]];
+    const lists = [[...chain(d.gt, F.instance_globals_t_timer_base), local.timers],
+        [...chain(d.gl, F.instance_globals_l_light_base), local.lights]];
+    const relink = (head, nodes) => {
+        nodes.forEach((n, i) => cs.setPtr(n, 0, nodes[i + 1] ?? null)); // next, the first field of both
+        cs.setPtr(head, 0, nodes[0] ?? null);
+    };
+    const putBack = () => {
+        for (const [v, value] of saved) if (v.isBox) v.v = value; else v.buf.set(value);
+        for (const [head, nodes] of lists) relink(head, nodes);
+    };
+    const load = (moves) => {
+        for (const [head, nodes, isLocal] of lists) relink(head, nodes.filter((_, i) => !isLocal[i]));
+        // getlev() prepends to these chains and replaces the rest.
+        cs.setPtr(cs.at(d.svl, F.instance_globals_saved_l_level), F.dlevel_t_damagelist, null);
+        cs.setPtr(d.sve, 0, null); // exclusion_zones
+        cs.setPtr(d.svb, F.instance_globals_saved_b_bbubbles, null);
+        cs.setPtr(d.ge, F.instance_globals_e_ebubbles, null);
+        setHeroLevel(cs, ledger);
+        cs.setI32(d.program_state, F.sinfo_restoring, cs.NHC.REST_LEVELS);
+        if (moves !== undefined) cs.setI64(d.svm, F.instance_globals_saved_m_moves, moves);
+        const nhfp = cs.run(cs.c.files.open_levelfile(ledger, cs.cptr.alloc(256)));
+        if (!nhfp) throw new Error(`level export: cannot open level file ${ledger}`);
+        cs.run(cs.c.restore.getlev(nhfp, 0, ledger));
+        cs.run(cs.c.files.close_nhfile(nhfp));
+        // restore_light_sources() prepends each saved light, reversing the level's saved order: turn it back.
+        const [head, , isLocal] = lists[1], listed = [...cs.chain(cs.ptr(head, 0), 0)];
+        const fresh = listed.length - isLocal.filter((l) => !l).length;
+        relink(head, [...listed.slice(0, fresh).reverse(), ...listed.slice(fresh)]);
+    };
+    try {
+        load();
+        const timestamp = cs.i64(d.svo, F.instance_globals_saved_o_omoves);
+        putBack();
+        load(timestamp);
+        return build();
+    } finally {
+        putBack();
+        // Placing the other level's boulders etc. marked vision.c's blocking tables (block_point()),
+        // which live outside decl.js: recompute each square from the current level, then put back
+        // the decl.js globals that recomputing touches (vision_full_recalc).
+        for (let x = 1; x < COLNO; x++) for (let y = 0; y < ROWNO; y++) cs.run(cs.c.vision.recalc_block_point(x, y));
+        putBack();
+    }
 }

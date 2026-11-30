@@ -24,7 +24,7 @@ import * as entities from './entities.mjs';
 import * as objects from './objects.mjs';
 import * as monsters from './monsters.mjs';
 import * as levelModule from './level.mjs';
-import { levelDocument, currentLedger } from './level.mjs';
+import { levelDocument, currentLedger, savedLedgers, withLevelLoaded } from './level.mjs';
 import * as dungeon from './dungeon.mjs';
 import * as presentationModule from './presentation.mjs';
 import { presentationDocument } from './presentation.mjs';
@@ -49,12 +49,13 @@ export async function exportLivesnap(session) {
 
     const ledger = currentLedger(ctx);
     const levelId = `level:${ledger}`;
-    const level = {
-        format: LEVEL_FORMAT, partId: levelId, schemaVersion: 1, ruleset: RULESET,
-        ...levelDocument(ctx, ledger),
-        entities: entities.levelEntities(ctx, ledger),
-        ordering: entities.levelOrdering(ctx, ledger),
-    };
+    const levelPart = (n) => ({
+        format: LEVEL_FORMAT, partId: `level:${n}`, schemaVersion: 1, ruleset: RULESET,
+        ...levelDocument(ctx, n),
+        entities: entities.levelEntities(ctx, n),
+        ordering: entities.levelOrdering(ctx, n),
+    });
+    const level = levelPart(ledger);
 
     const global = {
         format: GLOBAL_FORMAT, partId: 'global', schemaVersion: 1, ruleset: RULESET,
@@ -76,6 +77,8 @@ export async function exportLivesnap(session) {
         history: core.historyState(ctx),
         extensions: {},
     };
+    const levels = { [levelId]: level };
+    addInactiveLevels(ctx, global, levels, levelPart);
     const tutorial = dungeon.tutorialState(ctx);
     if (tutorial) global.tutorial = tutorial;
 
@@ -100,7 +103,7 @@ export async function exportLivesnap(session) {
         },
         currentLevel: levelId,
         global: { partId: 'global', format: GLOBAL_FORMAT },
-        levels: [{ levelId, part: { partId: levelId, format: LEVEL_FORMAT }, roomOrder: level.roomOrder }],
+        levels: Object.values(levels).map((l) => ({ levelId: l.levelId, part: { partId: l.levelId, format: LEVEL_FORMAT }, roomOrder: l.roomOrder })),
         presentation: { partId: 'presentation', format: PRESENTATION_FORMAT },
         requirements: [],
         extensions: {},
@@ -114,9 +117,51 @@ export async function exportLivesnap(session) {
             format: 'nethack-livesnap-bundle-1',
             schemaVersion: 1,
             manifest,
-            parts: { global, [levelId]: level, presentation },
+            parts: { global, ...levels, presentation },
         },
     };
+}
+
+/**
+ * Add a part for every inactive level that has a level file, read in turn
+ * into the live level structures and put back (level.mjs withLevelLoaded),
+ * and the global records that belong to it: its timers, and its batches of
+ * the timer queue, the light-source order and the shop-bill objects, each
+ * appended after the current level's in ascending ledger order (FIELDS.md 10.2, 10.3).
+ */
+function addInactiveLevels(ctx, global, levels, levelPart) {
+    const { timers, objects } = global.entities, queue = global.scheduler.timerQueue, order = global.ordering;
+    // The current level's own timers and light sources, flagged in list order.
+    const local = {
+        timers: queue.map((id) => timers[id].kind === 'level' || timers[id].target.$ref.startsWith('level:')),
+        lights: order.lightSources.map((r) => r.$ref.startsWith('level:')),
+    };
+    for (const n of savedLedgers(ctx)) {
+        withLevelLoaded(ctx, n, local, () => {
+            const id = `level:${n}`, known = new Set(queue);
+            levels[id] = levelPart(n);
+            const more = entities.globalEntities(ctx), ordering = entities.globalOrdering(ctx);
+            Object.assign(timers, more.timers);
+            Object.assign(objects, more.objects);
+            queue.push(...savedOrder(core.scheduler(ctx).timerQueue.filter((t) => !known.has(t)), (t) => timers[t].deadline));
+            order.lightSources.push(...ordering.lightSources.filter((r) => r.$ref.startsWith(`${id}#`)));
+            order.billObjects.push(...ordering.billObjects);
+        });
+    }
+}
+
+/**
+ * A level's timers in its saved order: getlev() inserts each saved timer in
+ * front of those with an equal deadline (timeout.c insert_timer()), so the
+ * loaded order has every run of equal deadlines reversed.
+ */
+function savedOrder(ids, deadline) {
+    const out = [];
+    for (let i = 0, j; i < ids.length; i = j) {
+        for (j = i; j < ids.length && deadline(ids[j]) === deadline(ids[i]); j++);
+        out.push(...ids.slice(i, j).reverse());
+    }
+    return out;
 }
 
 /** The launch config as a record keeps it (FIELDS.md section 0, `config`). */
