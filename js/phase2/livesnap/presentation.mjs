@@ -18,6 +18,53 @@ const SWALLOW_SYMBOLS = ['top left', 'top center', 'top right', 'middle left', '
     'bottom center', 'bottom right'].map((s) => `swallow ${s}`);
 const COLNO = 80, ROWNO = 21;
 
+/** Text attributes ATR_NONE .. ATR_INVERSE (wintype.h) by value. */
+const ATTRIBUTES = { 0: 'none', 1: 'bold', 2: 'dim', 3: 'italic', 4: 'underline', 5: 'blink', 7: 'inverse' };
+/**
+ * The presentation options iflags keeps (flag.h): [record field, iflags field, byte size, C value -> name].
+ * Without a value table, a 1-byte field is a boolean and a wider one a number.
+ */
+const OPTIONS = {
+    mapWindow: [
+        ['highlightPets', 'wc_hilite_pet', 1], ['highlightObjectPiles', 'hilite_pile', 1],
+        ['useLocationMenus', 'getloc_usemenu', 1], ['skipSimilarTerrain', 'getloc_moveskip', 1],
+        ['coordinateDisplay', 'getpos_coords', 4, { 110: 'none', 109: 'map', 99: 'compass', 102: 'full compass', 115: 'screen' }], // GPCOORDS_* 'n' 'm' 'c' 'f' 's'
+        ['locationFilter', 'getloc_filter', 4, ['none', 'view', 'area']], // GFILTER_*
+        ['petHighlightAttribute', 'wc2_petattr', 4, ATTRIBUTES],
+    ],
+    displayOptions: [
+        ['useColor', 'wc_color', 1], ['useInverse', 'wc_inverse', 1], ['customColors', 'customcolors', 1],
+        ['customSymbols', 'customsymbols', 1], ['hitPointBar', 'wc2_hitpointbar', 1],
+        ['statusLines', 'wc2_statuslines', 4, { 2: 'two', 3: 'three' }], ['statusHighlightTurns', 'hilite_delta', 8],
+        ['persistentInventory', 'perm_invent', 1],
+        ['persistentInventoryMode', 'perminv_mode', 1, { 0: 'none', 1: 'all except gold', 2: 'full including gold',
+            5: 'all except gold with unused letters', 6: 'full including gold with unused letters', 8: 'items in use' }],
+        ['menuObjectSymbols', 'menuobjsyms', 4, ['none', 'headers', 'entries', 'headers and entries', 'entries without headers', 'headers or entries']],
+        ['menuOverlay', 'menu_overlay', 1], ['useMenuColor', 'use_menu_color', 1], ['topScoresWindow', 'toptenwin', 1],
+    ],
+};
+
+/** One OPTIONS group read from iflags. */
+function readOptions(cs, group) {
+    return Object.fromEntries(OPTIONS[group].map(([name, field, size, values]) => {
+        const off = cs.FLD[`instance_flags_${field}`], { iflags } = cs.decl;
+        const v = size === 1 ? cs.u8(iflags, off) : size === 4 ? cs.i32(iflags, off) : Number(cs.i64(iflags, off));
+        return [name, values ? values[v] : size === 1 ? !!v : v];
+    }));
+}
+
+/** One OPTIONS group written back to iflags; options the record leaves out keep the booted value. */
+function writeOptions(cs, group, record = {}) {
+    for (const [name, field, size, values] of OPTIONS[group]) {
+        if (record[name] === undefined) continue;
+        const off = cs.FLD[`instance_flags_${field}`], { iflags } = cs.decl;
+        const v = values ? Number(Object.keys(values).find((k) => values[k] === record[name])) : Number(record[name]);
+        if (size === 1) cs.setI8(iflags, off, v);
+        else if (size === 4) cs.setI32(iflags, off, v);
+        else cs.setI64(iflags, off, v);
+    }
+}
+
 export function presentationDocument({ cs, session }) {
     const { FLD, NHC, decl: { gs, gt, gb, gn, svm, flags } } = cs;
     const tty = cs.c.wintty.ttyDisplay;
@@ -43,7 +90,8 @@ export function presentationDocument({ cs, session }) {
             requiresAcknowledgement: toplin === TOPLINE_NEED_MORE,
             stagedMessages: staged ? [staged] : [],
         },
-        displayOptions: { primarySymbolSet: symset(NHC.PRIMARYSET), rogueSymbolSet: symset(NHC.ROGUESET) },
+        mapWindow: readOptions(cs, 'mapWindow'),
+        displayOptions: { ...readOptions(cs, 'displayOptions'), primarySymbolSet: symset(NHC.PRIMARYSET), rogueSymbolSet: symset(NHC.ROGUESET) },
         drawnGlyphs: drawnGlyphs(cs),
         statusTimeShown: cs.u8(flags, FLD.flag_time) && shownTime !== moves ? shownTime : null,
     };
@@ -89,6 +137,9 @@ const glyphKey = (g) => (typeof g !== 'object' ? JSON.stringify(g)
 export async function restorePresentation({ cs, parts: { presentation: p } }) {
     const { FLD, decl: { gg, svl, svm } } = cs, { display, wintty } = cs.c;
     const messages = cs.ptr(wintty.wins, 8 * cs.decl.WIN_MESSAGE.v);
+    // Options (the symbol sets come from the rc file, which an import must match)
+    writeOptions(cs, 'mapWindow', p.mapWindow);
+    writeOptions(cs, 'displayOptions', p.displayOptions);
     // An empty message window first: with a --More-- pending, docrt()'s cls() would wait for a key.
     cs.setI32(wintty.ttyDisplay, FLD.DisplayDesc_toplin, TOPLINE_EMPTY);
     // The status fields the restored flags enable (time, terrain, ...), and the terrain under the hero
@@ -109,7 +160,14 @@ export async function restorePresentation({ cs, parts: { presentation: p } }) {
         const wanted = new Map(p.drawnGlyphs.map((e) => [e.y * COLNO + e.x, glyphKey(e.glyph)]));
         let numbers = null; // glyph record -> glyph number, built on first need
         const glyphNumber = (key) => {
-            numbers ??= new Map([...Array(cs.NHC.MAX_GLYPH).keys()].reverse().map((g) => [glyphKey(drawnGlyph(cs, g)), g]));
+            if (!numbers) {
+                // the first glyph of each record, after the two the decoder also gives for glyphs it has no record for
+                numbers = new Map([[glyphKey({ kind: 'unexplored' }), cs.NHC.GLYPH_UNEXPLORED_OFF], [glyphKey({ kind: 'nothing' }), cs.NHC.GLYPH_NOTHING_OFF]]);
+                for (let g = 0; g < cs.NHC.MAX_GLYPH; g++) {
+                    const key = glyphKey(drawnGlyph(cs, g));
+                    if (!numbers.has(key)) numbers.set(key, g);
+                }
+            }
             return numbers.get(key);
         };
         for (let y = 0; y < ROWNO; y++) {

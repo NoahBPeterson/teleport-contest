@@ -627,12 +627,13 @@ function restoreProgress(cs, keys, p, eggs = {}) {
         cs.setI16(artidisco, 2 * (a - 1), artifactNumber.get(p.artifactDiscoveryOrder?.[a - 1]) ?? 0);
     }
 
-    // mvitals[]: G_KNOWN (0x04) is not saved, so the booted value stays
+    // mvitals[]: G_KNOWN (0x04) is not saved, so the booted value stays; nor is
+    // G_NOCORPSE (0x10), which the game copies from mons[].geno at start (keep it)
     for (const [key, v] of Object.entries(p.monsterVitality)) {
         const mv = cs.at(svm, FLD.instance_globals_saved_m_mvitals + 4 * keys.monsters.get(key));
         cs.setI8(mv, 0, v.born);
         cs.setI8(mv, FLD.mvitals_died, v.died);
-        cs.setI8(mv, FLD.mvitals_mvflags, (cs.u8(mv, FLD.mvitals_mvflags) & 0x04)
+        cs.setI8(mv, FLD.mvitals_mvflags, (cs.u8(mv, FLD.mvitals_mvflags) & 0x14)
             | (v.extinct ? 0x01 : 0) | (v.genocided ? 0x02 : 0) | (eggs[key] ? 0x08 : 0)); // G_EXTINCT, G_GENOD, MV_KNOWS_EGG
         putBits(cs, mv, FLD.mvitals_seen_close, 0, 1, v.seenClose ? 1 : 0);
         putBits(cs, mv, FLD.mvitals_photographed, 1, 1, v.photographed ? 1 : 0);
