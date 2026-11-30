@@ -1,6 +1,8 @@
 // reload-check.mjs — Livesnap import against straight play.
 //
-//   node tools/phase2/reload-check.mjs <recorded.session.json> [--at K ...] [--follow N]
+//   node tools/phase2/reload-check.mjs <recorded.session.json> [--at K ...] [--follow N] [--diff /json/prefix]
+//
+// --diff lists every re-export difference under the prefix (e.g. /game/parts/global/hero).
 //
 // For each --at K (default: 3 points spread over the game): play segment 0 to
 // the first command boundary at or after key K, export, close, import the
@@ -19,6 +21,7 @@ const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith('--') && !/^\d+$/.test(a));
 const ats = args.flatMap((a, i) => (args[i - 1] === '--at' ? [Number(a)] : []));
 const follow = Number(args[args.indexOf('--follow') + 1]) || 60;
+const diffPrefix = args.includes('--diff') ? args[args.indexOf('--diff') + 1] : null;
 const rec = JSON.parse(await readFile(file, 'utf8'));
 const seg = rec.segments[0];
 const config = { seed: seg.seed, datetime: seg.datetime, tzOffset: seg.tzOffset ?? 0, nethackrc: seg.nethackrc };
@@ -71,6 +74,15 @@ for (const at of points) {
     const again = await s2.exportLivesnap();
     const d = firstDiff(portable(again), portable(exported));
     if (d) problems.push(`re-export differs at ${d}`);
+    if (diffPrefix) {
+        const all = [];
+        (function walk(a, b, p) {
+            if (all.length > 60 || isDeepStrictEqual(a, b)) return;
+            if (!a || !b || typeof a !== 'object' || typeof b !== 'object') { if (p.startsWith(diffPrefix) || diffPrefix.startsWith(p)) all.push(`${p}: got ${JSON.stringify(a)?.slice(0, 90)} want ${JSON.stringify(b)?.slice(0, 90)}`); return; }
+            for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) walk(a[key], b[key], `${p}/${key}`);
+        })(portable(again), portable(exported), '');
+        console.log(all.filter((l) => l.startsWith(diffPrefix)).map((l) => `    ${l}`).join('\n') || `    (no differences under ${diffPrefix})`);
+    }
     for (let i = k; i < Math.min(keys.length, k + follow); i++) {
         const oo = await s2.step(keys[i]);
         const want = straight[i + 1];
