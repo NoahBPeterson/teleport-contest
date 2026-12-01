@@ -15,8 +15,9 @@
 //
 // This module decides what each key means (an undo request, a redo request,
 // or an ordinary key for the game) and keeps the books. Putting the game back
-// at a boundary is the job of the game object it drives, restoreBoundary(),
-// which may rebuild the game by replaying the ops (see session.mjs).
+// at a boundary is the job of the game object it drives: it is told of each
+// boundary reached by play (boundary(i)) and puts the game back at one with
+// restoreBoundary(i), from an undo point or by replaying ops (session.mjs).
 
 /** Marks where a move raised the undo conduct (conduct.reserved1) before its first key. */
 export const UNDO_MARK = -1;
@@ -45,7 +46,7 @@ function extendedCommandText(obs) {
 export class UndoHistory {
     /**
      * @param {object} game  the session's game: send(code) -> observation,
-     *   restoreBoundary(opsFromLaunch, obs), undoEnabled(), undoKey(),
+     *   boundary(i), restoreBoundary(i), undoEnabled(), undoKey(),
      *   numberPad(), raiseUndoConduct()
      * @param {number} limit  moves kept behind the current point (config.historyLimit)
      */
@@ -139,19 +140,12 @@ export class UndoHistory {
     async goTo(target) {
         const b = this.boundaries[target];
         if (target !== this.cur || this.ops.length) {
-            await this.game.restoreBoundary(this._opsTo(target), b.obs);
+            await this.game.restoreBoundary(target);
         }
         this.cur = target;
         this.ops = [];
         this.typed = '';
         return { ...b.obs, rng: [], animationFrames: [] };
-    }
-
-    /** Every op from launch to boundary `target`, for a game rebuilt by replay. */
-    _opsTo(target) {
-        const ops = [...this.startOps];
-        for (let i = 0; i <= target; i++) ops.push(...this.boundaries[i].ops);
-        return ops;
     }
 
     _newBoundary(obs) {
@@ -160,6 +154,7 @@ export class UndoHistory {
         this.oldest = Math.max(this.oldest, this.cur - this.limit);
         this.ops = [];
         this.typed = '';
+        this.game.boundary(this.cur);
     }
 
     /** The game is back at its command prompt after the keys of this move. */
@@ -180,6 +175,7 @@ export class UndoHistory {
         b.obs = obs;
         this.ops = [];
         this.typed = '';
+        this.game.boundary(this.cur); // the game moved on from the undo point taken there
         return obs;
     }
 

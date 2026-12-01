@@ -284,7 +284,8 @@ export async function runBootGame(opts) {
     const old = m[0] === 'w' ? null : realRead(p);
     if (!old && m[0] === 'r') { setErrno(2); return -1; }
     const fd = nextFd++;
-    const data = old || new Uint8Array(0);
+    // a stream that may write in place gets its own copy: the overlay's bytes are shared (vfs below)
+    const data = old ? (m.includes('+') ? old.slice() : old) : new Uint8Array(0);
     const f = { path: p, data, len: data.length, pos: m[0] === 'a' ? data.length : 0, readable: m[0] === 'r' || m.includes('+'), write: m[0] !== 'r' || m.includes('+'), append: m[0] === 'a', dirty: m[0] === 'w' };
     fds.set(fd, f);
     if (m[0] === 'w') realWrite(p, new Uint8Array(0));
@@ -319,7 +320,7 @@ export async function runBootGame(opts) {
   // Interactive play streams frames out through the sink as they happen and
   // never looks at the accumulated buffer, so don't grow one: a long game is
   // thousands of 2 KB screens.
-  const out = (s) => { if (!waitForKey) stdoutChunks.push(s); if (stdoutSink) stdoutSink(s); };
+  const out = (s) => { if (!waitForKey && !opts.residentKey) stdoutChunks.push(s); if (stdoutSink) stdoutSink(s); };
   const err = (s) => { if (trace) traceOut(s); };
 
   const inputQueue = [];
@@ -374,6 +375,7 @@ export async function runBootGame(opts) {
       }
       return dst;
     }
+    if (dst.buf) cptr.__mark(dst.buf); // before span's fresh view (cptr.js __dirty)
     dst = cptr.span(dst, n); // subarray views: widen when span crosses the view end
     for (let i = 0; i < n; i++) cptr.st1(cptr.add(dst, i), val);
     return dst;
@@ -916,6 +918,7 @@ export async function runBootGame(opts) {
       else { let v = 0n; for (let i = Math.min(avail, 8) - 1; i >= 0; i--) v = (v << 8n) | BigInt(tmp.buf[i]); ptr.v = v; }
       return BigInt(Math.floor(avail / Number(size)));
     }
+    cptr.__mark(ptr.buf); // a store undo must see (cptr.js __dirty)
     ptr.buf.set(fd.data.slice(fd.pos, fd.pos + avail), ptr.off);
     fd.pos += avail;
     return BigInt(Math.floor(avail / Number(size)));
@@ -1111,7 +1114,24 @@ export async function runBootGame(opts) {
     const um = await import('../generated/unixmain.js');
     // setBootFile: the extension host serves a rewritten dat file (dungeon.lua).
     const setBootFile = (name, text) => bootFiles.set(HACKDIR_PREFIX + name, new TextEncoder().encode(text));
-    if (opts.onGraph) opts.onGraph({ ...(await graphView(cptr)), setBootFile });
+    // vfs: the files with the game, saved at an undo point and put back with it
+    // (js/phase2/snapshot.mjs). File contents are never changed in place, so a
+    // save shares them, and reuses the previous save's list when nothing changed.
+    const vfs = {
+      save(prev) {
+        let files = [...overlay];
+        if (prev && prev.files.length === files.length && files.every(([k, v], i) => prev.files[i][0] === k && prev.files[i][1] === v)) files = prev.files;
+        return { files, fds: [...fds].map(([k, f]) => [k, { ...f, data: f.data.slice() }]), nextFd, currentDir, z: __compressPending };
+      },
+      load(s) {
+        overlay.clear();
+        for (const [k, v] of s.files) overlay.set(k, v);
+        fds.clear();
+        for (const [k, f] of s.fds) fds.set(k, { ...f, data: f.data.slice() });
+        ({ nextFd, currentDir, z: __compressPending } = s);
+      },
+    };
+    if (opts.onGraph) await opts.onGraph({ ...(await graphView(cptr)), setBootFile, vfs });
     // After unixmain.js, so the generated graph's cyclic init order is the one
     // it has always had; before main(), so the first level generated already
     // sees the ports. A registry with nothing in it leaves luaPort inert.

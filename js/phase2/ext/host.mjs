@@ -59,6 +59,27 @@ export class ExtensionHost {
         g.ext_text = this.text.bind(this);
     }
 
+    /**
+     * What the host knows that C does not, at an undo point (js/phase2/snapshot.mjs);
+     * restore() puts it back. Module state is JSON text, so a copy of the map is a copy.
+     */
+    snapshot() {
+        return {
+            states: this.loaded.map((m) => new Map(m.state)),
+            descriptions: this.shareDescriptions(),
+            transfer: this.transfer, doorLine: this.doorLine, skipAfter: this.skipAfter, travelFrom: this.travelFrom,
+            framePaint: this.framePaint && new Map(this.framePaint), reflections: this.reflections.save(),
+        };
+    }
+
+    restore(s) {
+        this.loaded.forEach((m, i) => { m.state = new Map(s.states[i]); });
+        this.descriptions = new Map(s.descriptions);
+        ({ transfer: this.transfer, doorLine: this.doorLine, skipAfter: this.skipAfter, travelFrom: this.travelFrom } = s);
+        this.framePaint = s.framePaint && new Map(s.framePaint);
+        this.reflections.load(s.reflections);
+    }
+
     /** The transpiled modules the host calls into, loaded once. */
     *c() {
         if (!this.cmods) {
@@ -326,10 +347,19 @@ export class ExtensionHost {
         return dnum;
     }
 
-    /** The map descriptions of one level (by ledger number). */
+    /** The map descriptions of one level (by ledger number), to change. */
     levelDescriptions(ledger) {
-        if (!this.descriptions.has(ledger)) this.descriptions.set(ledger, new Map());
-        return this.descriptions.get(ledger);
+        let level = this.descriptions.get(ledger);
+        // an undo point may share it (shareDescriptions): change a copy
+        if (!level || this.shared?.has(level)) this.descriptions.set(ledger, level = new Map(level));
+        return level;
+    }
+
+    /** The levels' descriptions, shared with an undo point until one is changed. */
+    shareDescriptions() {
+        this.shared ??= new WeakSet();
+        for (const level of this.descriptions.values()) this.shared.add(level);
+        return new Map(this.descriptions);
     }
 
     /** A map description as drawn: the symbol index (or literal character) and color it shows. */
@@ -463,6 +493,8 @@ function reflectionOverlays(host) {
     };
     return {
         clear: () => { targets.clear(); painted.clear(); },
+        save: () => [new Map(targets), new Map(painted)],
+        load([t, p]) { targets.clear(); painted.clear(); t.forEach((v, k) => targets.set(k, v)); p.forEach((v, k) => painted.set(k, v)); },
         /** Mark every target for redrawing (gg.gbuf[y][x].gnew and the row's start/stop), as newsym_force does. */
         markForFlush() {
             if (!targets.size) return;

@@ -378,7 +378,9 @@ export function ld1u(p) { if (p.isBox) return p.v & 0xFF; return p.buf[p.off]; }
 export function st1(p, v) {
   const x = (typeof v === 'number' ? v : Number(v)) & 0xFF;
   if (p.isBox) { p.v = p.k === 'i8' ? (x << 24) >> 24 : x; return v; } // canonical for its C type: .v is read directly
-  p.buf[p.off] = x;
+  const b = p.buf;
+  if (b.__u === __clean) __mark(b);
+  b[p.off] = x;
   return v;
 }
 
@@ -402,6 +404,7 @@ export function ldF32(p) {
 export function stF32(p, v) {
   if (p.isBox) { p.v = Math.fround(v); return v; }
   const b = p.buf, o = p.off;
+  if (b.__u === __clean) __mark(b);
   __f32Scratch.setFloat32(0, v, true);
   for (let i = 0; i < 4; i++) b[o + i] = __f32Scratch.getUint8(i);
   return v;
@@ -427,6 +430,7 @@ export function ldBits(p, shift, width, signed) {
 /** Stores the low `width` bits of v; returns the value the field now holds. */
 export function stBits(p, shift, width, signed, v) {
   const b = p.buf, o = p.off;
+  if (b.__u === __clean) __mark(b);
   const val = Number(v);
   const u = ((val % 2 ** width) + 2 ** width) % 2 ** width;
   if (shift + width <= 8) {
@@ -454,6 +458,7 @@ export function ldBitsB(p, shift, width, signed) {
 }
 export function stBitsB(p, shift, width, signed, v) {
   const b = p.buf, o = p.off;
+  if (b.__u === __clean) __mark(b);
   const n = (shift + width + 7) >> 3;
   let raw = 0n;
   for (let i = n - 1; i >= 0; i--) raw = (raw << 8n) | BigInt(b[o + i]);
@@ -482,6 +487,7 @@ export function stCF(p, v) { stF32(p, v.re); stF32(add(p, 4), v.im); return v; }
 export function stI32(p, v) {
   if (p.isBox) { p.v = p.k === 'u32' ? v >>> 0 : v | 0; return v; }
   const b = p.buf, o = p.off, x = v | 0;
+  if (b.__u === __clean) __mark(b);
   b[o] = x & 0xFF; b[o + 1] = (x >> 8) & 0xFF; b[o + 2] = (x >> 16) & 0xFF; b[o + 3] = (x >> 24) & 0xFF;
   return v;
 }
@@ -510,6 +516,8 @@ export function stBitInt(p, size, bits, signed, v) {
   const x = signed ? BigInt.asIntN(bits, BigInt(v)) : BigInt.asUintN(bits, BigInt(v));
   if (p.isBox) { p.v = x; return x; }
   let u = BigInt.asUintN(size * 8, x);
+  const b = p.buf;
+  if (b.__u === __clean) __mark(b);
   for (let i = 0; i < size; i++) { p.buf[p.off + i] = Number(u & 0xFFn); u >>= 8n; }
   return x;
 }
@@ -521,6 +529,8 @@ export function ldF16(p) {
 export function stF16(p, v) {
   const x = Math.f16round(v);
   if (p.isBox) { p.v = x; return x; }
+  const b = p.buf;
+  if (b.__u === __clean) __mark(b);
   new DataView(p.buf.buffer, p.buf.byteOffset + p.off, 2).setFloat16(0, x, true);
   return x;
 }
@@ -543,6 +553,7 @@ export function ldU16(p) {
 export function stI16(p, v) {
   if (p.isBox) { p.v = p.k === 'u16' ? v & 0xFFFF : (v << 16) >> 16; return v; } // signed canonical, like stI32's v|0 — raw .v reads must see C's int16 value
   const b = p.buf, o = p.off, x = v & 0xFFFF;
+  if (b.__u === __clean) __mark(b);
   b[o] = x & 0xFF; b[o + 1] = (x >> 8) & 0xFF;
   return v;
 }
@@ -574,6 +585,7 @@ export function ldU64(p) {
 export function stU64(p, v) {
   if (p.isBox) { p.v = BigInt.asUintN(64, BigInt(v)); return v; }
   const b = p.buf, o = p.off;
+  if (b.__u === __clean) __mark(b);
   let lo, hi;
   // Fast path: a non-negative JS integer. (A non-integer number reaches
   // BigInt(v) below and throws, exactly as it did before.)
@@ -642,12 +654,25 @@ export function ldF64(p) {
 /** 64-bit double store, little-endian IEEE-754. @param {CPtr} p @param {number} v @returns {number} v */
 export function stF64(p, v) {
   if (p.isBox) { p.v = Number(v); return v; }
+  const b = p.buf;
+  if (b.__u === __clean) __mark(b);
   new DataView(p.buf.buffer, p.buf.byteOffset + p.off, 8).setFloat64(0, Number(v), true);
   return v;
 }
 
 /** 64-bit signed load (two's complement). @param {CPtr} p @returns {bigint} */
 export function ldI64(p) { return BigInt.asIntN(64, ldU64(p)); }
+
+// Undo (js/phase2/snapshot.mjs) keeps copies of the buffers C reaches, and
+// tags each with __u = __clean. The first store into a tagged buffer after an
+// undo point marks it (__u = -__clean) and lists it here, so the next undo
+// point only looks at those. Every store into C memory goes through this file
+// (or calls __mark itself: js/boot/harness.mjs). Untagged buffers cost one
+// load. __watch() starts a game's tags afresh: an earlier game's go stale.
+export const __dirty = [];
+let __clean = 0;
+export function __watch() { __dirty.length = 0; return ++__clean; }
+export function __mark(b) { if (b.__u === __clean) { b.__u = -__clean; __dirty.push(b); } }
 
 // Pointer values stored in byte buffers: serialized through a registry.
 // Round-trips are exact (write ptr, read ptr -> identical). The integer
@@ -755,6 +780,7 @@ export function ld1uo(p, n, sz) {
 export function st1o(p, n, v, sz) {
   const b = p.buf;
   if (b !== undefined && typeof n === 'number') {
+    if (b.__u === __clean) __mark(b);
     b[sz === undefined ? p.off + n : p.off + n * sz] = (typeof v === 'number' ? v : Number(v)) & 0xFF;
     return v;
   }
@@ -785,6 +811,7 @@ export function ldU16o(p, n, sz) {
 export function stI16o(p, n, v, sz) {
   const b = p.buf;
   if (b !== undefined && typeof n === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = sz === undefined ? p.off + n : p.off + n * sz, x = v & 0xFFFF;
     b[o] = x & 0xFF; b[o + 1] = (x >> 8) & 0xFF;
     return v;
@@ -806,6 +833,7 @@ export function ldI32o(p, n, sz) {
 export function stI32o(p, n, v, sz) {
   const b = p.buf;
   if (b !== undefined && typeof n === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = sz === undefined ? p.off + n : p.off + n * sz, x = v | 0;
     b[o] = x & 0xFF; b[o + 1] = (x >> 8) & 0xFF; b[o + 2] = (x >> 16) & 0xFF; b[o + 3] = (x >> 24) & 0xFF;
     return v;
@@ -837,6 +865,7 @@ export function ldI64o(p, n, sz) {
 export function stU64o(p, n, v, sz) {
   const b = p.buf;
   if (b !== undefined && typeof n === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = sz === undefined ? p.off + n : p.off + n * sz;
     let lo, hi;
     if (typeof v === 'number' && v >= 0 && Number.isInteger(v)) {
@@ -908,6 +937,7 @@ export function ldF64o(p, n, sz) {
 export function stF64o(p, n, v, sz) {
   const b = p.buf;
   if (b !== undefined && typeof n === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = sz === undefined ? p.off + n : p.off + n * sz;
     new DataView(b.buffer, b.byteOffset + o, 8).setFloat64(0, Number(v), true);
     return v;
@@ -976,6 +1006,7 @@ export function ld1uo2(p, i, sz, off) {
 export function st1o2(p, i, sz, off, v) {
   const b = p.buf;
   if (b !== undefined && typeof i === 'number' && typeof off === 'number') {
+    if (b.__u === __clean) __mark(b);
     b[(sz === undefined ? p.off + i : p.off + i * sz) + off] = (typeof v === 'number' ? v : Number(v)) & 0xFF;
     return v;
   }
@@ -1006,6 +1037,7 @@ export function ldU16o2(p, i, sz, off) {
 export function stI16o2(p, i, sz, off, v) {
   const b = p.buf;
   if (b !== undefined && typeof i === 'number' && typeof off === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = (sz === undefined ? p.off + i : p.off + i * sz) + off, x = v & 0xFFFF;
     b[o] = x & 0xFF; b[o + 1] = (x >> 8) & 0xFF;
     return v;
@@ -1027,6 +1059,7 @@ export function ldI32o2(p, i, sz, off) {
 export function stI32o2(p, i, sz, off, v) {
   const b = p.buf;
   if (b !== undefined && typeof i === 'number' && typeof off === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = (sz === undefined ? p.off + i : p.off + i * sz) + off, x = v | 0;
     b[o] = x & 0xFF; b[o + 1] = (x >> 8) & 0xFF; b[o + 2] = (x >> 16) & 0xFF; b[o + 3] = (x >> 24) & 0xFF;
     return v;
@@ -1058,6 +1091,7 @@ export function ldI64o2(p, i, sz, off) {
 export function stU64o2(p, i, sz, off, v) {
   const b = p.buf;
   if (b !== undefined && typeof i === 'number' && typeof off === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = (sz === undefined ? p.off + i : p.off + i * sz) + off;
     let lo, hi;
     if (typeof v === 'number' && v >= 0 && Number.isInteger(v)) {
@@ -1129,6 +1163,7 @@ export function ldF64o2(p, i, sz, off) {
 export function stF64o2(p, i, sz, off, v) {
   const b = p.buf;
   if (b !== undefined && typeof i === 'number' && typeof off === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = (sz === undefined ? p.off + i : p.off + i * sz) + off;
     new DataView(b.buffer, b.byteOffset + o, 8).setFloat64(0, Number(v), true);
     return v;
@@ -1162,6 +1197,7 @@ export function ld1uo3(p, i, sz, j, sz2, off) {
 export function st1o3(p, i, sz, j, sz2, off, v) {
   const b = p.buf;
   if (b !== undefined && typeof i === 'number' && typeof j === 'number' && typeof off === 'number') {
+    if (b.__u === __clean) __mark(b);
     b[(sz === undefined ? p.off + i : p.off + i * sz) + (sz2 === undefined ? j : j * sz2) + off] = (typeof v === 'number' ? v : Number(v)) & 0xFF;
     return v;
   }
@@ -1192,6 +1228,7 @@ export function ldI32o3(p, i, sz, j, sz2, off) {
 export function stI32o3(p, i, sz, j, sz2, off, v) {
   const b = p.buf;
   if (b !== undefined && typeof i === 'number' && typeof j === 'number' && typeof off === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = (sz === undefined ? p.off + i : p.off + i * sz) + (sz2 === undefined ? j : j * sz2) + off, x = v | 0;
     b[o] = x & 0xFF; b[o + 1] = (x >> 8) & 0xFF; b[o + 2] = (x >> 16) & 0xFF; b[o + 3] = (x >> 24) & 0xFF;
     return v;
@@ -1238,6 +1275,7 @@ export function stPtro3(p, i, sz, j, sz2, off, v) {
 function stU64o3(p, i, sz, j, sz2, off, v) {
   const b = p.buf;
   if (b !== undefined && typeof i === 'number' && typeof j === 'number' && typeof off === 'number') {
+    if (b.__u === __clean) __mark(b);
     const o = (sz === undefined ? p.off + i : p.off + i * sz) + (sz2 === undefined ? j : j * sz2) + off;
     let lo, hi;
     if (typeof v === 'number' && v >= 0 && Number.isInteger(v)) {
@@ -1274,6 +1312,8 @@ function __strlenRunaway(off, len) { throw new Error(`strlen runaway at off=${of
 /** @param {CPtr} dst @param {CPtr} src @returns {CPtr} dst */
 export function strcpy(dst, src) { 
   let i = 0, c;
+  const b = dst.buf;
+  if (b.__u === __clean) __mark(b);
   do { c = src.buf[src.off + i]; dst.buf[dst.off + i] = c; i++; } while (c !== 0);
   return dst;
 }
@@ -1354,6 +1394,8 @@ export function span(p, n) {
 export function strncpy(dst, src, n) {
   n = Number(n);
   let i = 0;
+  const b = dst.buf;
+  if (b.__u === __clean) __mark(b);
   for (; i < n; i++) { const c = src.buf[src.off + i]; if (c === 0 || c === undefined) break; dst.buf[dst.off + i] = c; }
   for (; i < n; i++) dst.buf[dst.off + i] = 0;
   return dst;
@@ -1397,6 +1439,8 @@ export function memcpy(dst, src, n) {
     return r;
   }
   src = span(src, n); // subarray views: widen when the span crosses the view end
+  const b = dst.buf;
+  if (b.__u === __clean) __mark(b);
   dst = span(dst, n);
   const sb = src.buf;
   // subarray, not slice: %TypedArray%.set already copies with memmove semantics
@@ -1705,6 +1749,8 @@ export function printf(fmt, ...args) {
 
 /** write JS string bytes (with NUL) into a C buffer; returns chars written (excl. NUL). @param {CPtr} p @param {string} s @returns {number} */
 export function writeStr(p, s) {
+  const b = p.buf;
+  if (b.__u === __clean) __mark(b);
   for (let i = 0; i < s.length; i++) p.buf[p.off + i] = s.charCodeAt(i) & 0xFF;
   p.buf[p.off + s.length] = 0;
   return s.length;
@@ -1757,6 +1803,8 @@ export function qsort(base, nmemb, size, compar) {
   const elems = [];
   for (let i = 0; i < nmemb; i++) elems.push(base.buf.slice(base.off + i * size, base.off + (i + 1) * size));
   darwinQsort(elems, (a, b) => Number(compar({ buf: a, off: 0 }, { buf: b, off: 0 })));
+  const b = base.buf;
+  if (b.__u === __clean) __mark(b);
   for (let i = 0; i < nmemb; i++) base.buf.set(elems[i], base.off + i * size);
 }
 
@@ -1897,6 +1945,8 @@ export function read(fd, buf, n) {
   const f = __fds.get(fd);
   if (!f) return -1n;
   let i = 0;
+  const b = buf.buf;
+  if (b.__u === __clean) __mark(b);
   while (i < n && f.pos < f.data.length) { buf.buf[buf.off + i] = f.data[f.pos]; i++; f.pos++; }
   return BigInt(i);
 }
@@ -2009,4 +2059,21 @@ export function __resetState() {
     for (const k of c.bufIdLog) __newBufId(k);
     __bufIdLog = null;
     __nextBufId = c.nextBufId;
+}
+
+// ---------------------------------------------------------------------------
+// Undo snapshots (js/phase2/snapshot.mjs) put a live game back to an earlier
+// command boundary without a reset: the bytes come back through the buffers
+// themselves, and these put back the two numbering schemes above. Both only
+// ever grow during play, so a boundary is a pair of counts: entries past the
+// registry length were stored after it, and buffer ids from the counter on
+// were first handed out after it (a second "first touch" must get a new one).
+export const __registry = __ptrRegistry;
+export function __idMark() { return __nextBufId; }
+export function __idRollback(n) {
+    while (__nextBufId > n) {
+        const id = --__nextBufId * (1 << 26);
+        __bufIds.delete(__bufById.get(id));
+        __bufById.delete(id);
+    }
 }

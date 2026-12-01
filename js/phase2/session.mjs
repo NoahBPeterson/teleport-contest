@@ -16,6 +16,7 @@ import { importConfig, bootRc, restoreRecord } from './livesnap/import.mjs';
 import { recordModuleIds, restoreModuleRecords, withNativeBranchName } from './livesnap/modules.mjs';
 import { listModules } from './ext/loader.mjs';
 import { ExtensionHost } from './ext/host.mjs';
+import { Snapshots } from './snapshot.mjs';
 
 /** Where the judge's game keeps its options file unless config.configfile_path says otherwise. */
 const DEFAULT_CONFIGFILE_PATH = '/home/rodney/.nethackrc';
@@ -73,6 +74,7 @@ export class GameSession {
         this.storage = storage;
         this.storageGate = null;    // lets the current engine write to storage
         this.engine = null;
+        this.snap = null;           // the current engine's undo points (snapshot.mjs)
         this.graph = null;          // view of the module graph this game runs in
         this.rngSeen = 0;           // how much of the PRNG log earlier observations returned
         this.countTyped = false;    // digits of a command count typed at the prompt
@@ -124,12 +126,14 @@ export class GameSession {
 
     /** Called by the harness with a view of the game's module graph (js/boot/harness.mjs
      *  graphView: decl, getRngLog, NHC, FLD, cptr), before main() runs. */
-    _attach(graph) {
+    async _attach(graph) {
         this.graph = graph;
         // Each engine gets its own host; with no module configured the harness's
         // inert ext_* defaults stay and the game is ordinary NetHack.
         this.host = this.extensions.modules.length ? new ExtensionHost(graph, this.extensions) : null;
         this.rngSeen = graph.getRngLog().length;
+        // opened while the graph is still pristine (snapshot.mjs needs that)
+        this.snap = this.history.limit > 0 ? await Snapshots.open(graph, this.host) : (graph.cptr.__watch(), null);
     }
 
     /** Deliver one key and observe the result. A key is a string of one or more
@@ -174,23 +178,59 @@ export class GameSession {
         return this._observe(await this.engine.step(code));
     }
 
+    /** Command boundary j was reached by play: keep it as an undo point. */
+    boundary(j) { this.snap?.capture(j, this.history.oldest); }
+
     /**
-     * Put the game back at a command boundary by rebuilding it: a fresh engine
-     * replays every op from launch (keys, and undo conduct marks). Slow but
-     * exact, since the game is deterministic in its config and keys.
+     * Put the game back at command boundary `target`: put back the memory of
+     * the nearest undo point at or before it (snapshot.mjs), then replay the
+     * moves from there, if any (redo). When that cannot be done, rebuild the
+     * game: a fresh engine replays every op from launch. Exact either way,
+     * since the game is deterministic in its config and keys.
      */
-    async restoreBoundary(opsFromLaunch) {
-        this.storageGate.open = false;
-        await this.engine.stop();
-        await this._startEngine();
-        for (const op of opsFromLaunch) {
-            if (op === UNDO_MARK) this.raiseUndoConduct();
-            else await this.engine.step(op);
+    async restoreBoundary(target) {
+        const h = this.history, snap = this.snap;
+        let from = snap && await this._parkAtCommand() ? snap.nearest(target, h.oldest) : -1;
+        if (from >= 0) snap.restore(from);
+        else {
+            this.storageGate.open = false;
+            await this.engine.stop();
+            await this._startEngine();
+            await this._replay(h.startOps);
+            from = -1;
+        }
+        for (let j = from + 1; j <= target; j++) {
+            await this._replay(h.boundaries[j].ops);
+            if (j >= h.oldest) this.boundary(j);
         }
         // The replay's PRNG calls and screens were seen when first played.
         this.rngSeen = this.graph.getRngLog().length;
         this.lastPhase = 'command';
         this.countTyped = false;
+    }
+
+    async _replay(ops) {
+        for (const op of ops) {
+            if (op === UNDO_MARK) this.raiseUndoConduct();
+            else await this.engine.step(op);
+        }
+    }
+
+    /**
+     * Get the parked stack back to a fresh parse(), as at a boundary, from
+     * wherever the keys of an unfinished move left it (a count, the `#undo`
+     * line): Esc until the game reads a command. What those keys do to the
+     * game does not matter, it is about to be put back. False if the game ended.
+     */
+    async _parkAtCommand() {
+        const pending = this.history.ops.some((op) => op !== UNDO_MARK);
+        if (!pending && this.lastPhase === 'command' && !this.countTyped && this.snap.parked !== null) return true;
+        this.countTyped = false;
+        for (let i = 0; i < 16 && !this.engine.exited; i++) {
+            await this.engine.step(0x1b);
+            if (this._phase() === 'command' && (this.snap.parked = this.snap.sig()) !== null) return true;
+        }
+        return false;
     }
 
     /** Whether the `undo` option is on (iflags.undo). */
