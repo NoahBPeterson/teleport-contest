@@ -497,6 +497,7 @@ export const EXT_CMD_BEFORE = 5;
 export const EXT_DUNGEON_READY = 3;
 export const EXT_ENCUMBER = 4;
 export const EXT_END_TURN = 9;
+export const EXT_FLUSH = 6;
 export const EXT_HERO_ATTACK = 13;
 export const EXT_HERO_BUMP = 7;
 export const EXT_HERO_KICK = 8;

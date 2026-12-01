@@ -313,7 +313,16 @@
                  && objname && !strcmpi(s, objname))
 --- a/src/display.c
 +++ b/src/display.c
-@@ -2693,8 +2693,52 @@
+@@ -2257,6 +2257,8 @@
+     glyph_info bkglyphinfo = nul_glyphinfo;
+     int bkglyph;
+ 
++    /* Phase II: reflection overlays are drawn again on every flush */
++    (void) ext_ask(EXT_FLUSH, 0, 0, (genericptr_t) 0);
+     /* 5.0: don't update map, status, or perm_invent during save/restore */
+     if (_suppress_map_output())
+         return;
+@@ -2693,6 +2695,50 @@
      }
      glyphinfo->ttychar = gs.showsyms[glyphinfo->gm.sym.symidx];
      glyphinfo->glyph = glyph;
@@ -346,8 +355,8 @@
 +ext_m_at(int x, int y)
 +{
 +    return isok(x, y) ? m_at(x, y) : (struct monst *) 0;
- }
- 
++}
++
 +/* Phase II: the type whose glyph draws monster type mndx (extmod.h) */
 +int
 +glyph_pm(int mndx)
@@ -361,11 +370,9 @@
 +{
 +    return otyp < NUM_OBJECTS ? otyp
 +                              : ext_ask(EXT_LIKE_OTYP, otyp, 0, (genericptr_t) 0);
-+}
-+
+ }
+ 
  /*
-  *  This must be the same order as used for buzz() in zap.c.
-  *  The zap_color_ and altar_color_ enums are in decl.h.
 --- a/src/pager.c
 +++ b/src/pager.c
 @@ -739,6 +739,7 @@
@@ -388,7 +395,7 @@
      }
 --- a/include/extmod.h
 +++ b/include/extmod.h
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,84 @@
 +/* NetHack 5.0	extmod.h */
 +/* Phase II JavaScript extension host (phase2/extensions/API.md).
 + *
@@ -444,7 +451,8 @@
 +    EXT_NMONS,     /* how many monster types the modules add */
 +    EXT_LIKE_OTYP, /* a module object type's `like` type (its glyph) */
 +    EXT_LIKE_PM,   /* a module monster type's `like` type (its glyph) */
-+    EXT_MAP_GLYPH  /* map_glyphinfo(a, b, p): draw a map description */
++    EXT_MAP_GLYPH, /* map_glyphinfo(a, b, p): draw a map description */
++    EXT_FLUSH      /* flush_screen(): mark reflection overlays for redrawing */
 +};
 +
 +/* Table bounds of the name searches, which reach module types; random

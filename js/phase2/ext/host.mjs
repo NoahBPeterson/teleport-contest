@@ -169,6 +169,7 @@ export class ExtensionHost {
         case NHC.EXT_LIKE_OTYP: return t.likeOtyp[a - NHC.NUM_OBJECTS] ?? a;
         case NHC.EXT_LIKE_PM: return t.likePm[a - NHC.NUMMONS] ?? a;
         case NHC.EXT_MAP_GLYPH: return this.mapGlyph(a, b, p);
+        case NHC.EXT_FLUSH: this.reflections.markForFlush(); return 0;
         default: return 0;
         }
     }
@@ -315,6 +316,7 @@ export class ExtensionHost {
      */
     mapGlyph(x, y, info) {
         const { cptr, FLD } = this.graph;
+        if (this.reflections.paint(x, y, info)) return 1;
         this.monsterColor(x, y, info);
         // A slide frame paints each cell with the landmark of the image cell drawn there (permute.mjs).
         const d = this.framePaint?.has(`${x},${y}`) ? this.framePaint.get(`${x},${y}`) : this.landmarkAt(x, y, cptr.ldI32o(info, 0));
@@ -372,24 +374,61 @@ function savableJson(value) {
 
 /**
  * api.map.reflect / unreflect overlays (API.md "reflect"): transient, per
- * level, never in map memory. (Painting them over the target comes with the
- * reflection drawing; plan P3 follow-up.)
+ * level, never in map memory. Whenever a target square is drawn
+ * (map_glyphinfo, EXT_MAP_GLYPH) it shows what stands at its source: the
+ * hero, else a monster (seen or not), else the top floor object.
  */
 function reflectionOverlays(host) {
     const targets = new Map(); // "x,y" -> [sx, sy]
+    const painted = new Map(); // "x,y" -> the glyph last drawn there (null: none)
+    let painting = false;
+    /** What the source shows: the hero, else a monster (seen or not), else the top floor object; or null. */
+    const sourceGlyph = ([sx, sy]) => {
+        const w = host.world, { cptr, FLD, NHC } = w, [hx, hy] = w.heroAt();
+        const m = w.c.display.ext_m_at(sx, sy), o = w.objectsAt(sx, sy);
+        if (hx === sx && hy === sy) return w.c.display.glyph_at(hx, hy);
+        if (m) return w.c.display.glyph_pm(cptr.ldI32o(cptr.ldPtro(m, FLD.monst_data), FLD.permonst_pmidx))
+            + (cptr.ldBits(cptr.add(m, FLD.monst_female), 0, 1, 0) ? NHC.GLYPH_MON_FEM_OFF : NHC.GLYPH_MON_MALE_OFF);
+        return o ? NHC.GLYPH_OBJ_OFF + w.c.display.glyph_otyp(cptr.ldI16o(o, FLD.obj_otyp)) : null;
+    };
     return {
-        clear: () => targets.clear(),
+        clear: () => { targets.clear(); painted.clear(); },
+        /** Mark every target for redrawing (gg.gbuf[y][x].gnew and the row's start/stop), as newsym_force does. */
+        markForFlush() {
+            if (!targets.size) return;
+            const { cptr, FLD, d } = host.world, gg = d.gg;
+            for (const [key, src] of targets) {
+                if (painted.get(key) === sourceGlyph(src)) continue; // still showing what stands there
+                const [x, y] = key.split(',').map(Number);
+                cptr.st1o(gg, y * FLD.sizeof_gbuf_entry_x80 + x * FLD.sizeof_gbuf_entry, 1); // gnew (xint8)
+                const start = FLD.instance_globals_g_gbuf_start + 2 * y, stop = FLD.instance_globals_g_gbuf_stop + 2 * y;
+                if (cptr.ldI16o(gg, start) > x) cptr.stI16o(gg, start, x);
+                if (cptr.ldI16o(gg, stop) < x) cptr.stI16o(gg, stop, x);
+            }
+        },
+        /** Draw the target's overlay into glyph_info `info`; whether it has one. */
+        paint(x, y, info) {
+            const key = `${x},${y}`, src = targets.get(key);
+            if (!src || painting) return false;
+            const glyph = sourceGlyph(src);
+            painted.set(key, glyph);
+            if (glyph === null) return false;
+            painting = true;
+            try { host.world.c.display.map_glyphinfo(x, y, glyph, 0, info); } finally { painting = false; }
+            return true;
+        },
         *reflect(sx, sy, tx, ty) {
             const w = host.world;
             w.need(sx, sy, 'api.map.reflect'); w.need(tx, ty, 'api.map.reflect');
             targets.set(`${tx},${ty}`, [sx, sy]);
+            yield* host.cmods.display.newsym_force(tx, ty); // painted at once
             const [hx, hy] = w.heroAt();
             return (hx === sx && hy === sy) || !!w.c.display.ext_m_at(sx, sy) || !!w.objectsAt(sx, sy);
         },
         *unreflect(tx, ty) {
             host.world.need(tx, ty, 'api.map.unreflect');
             targets.delete(`${tx},${ty}`);
-            yield* host.cmods.display.newsym(tx, ty);
+            yield* host.cmods.display.newsym_force(tx, ty);
             return true;
         },
     };
