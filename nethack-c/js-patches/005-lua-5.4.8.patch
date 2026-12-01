@@ -1,0 +1,34 @@
+--- a/src/nhlua.c
++++ b/src/nhlua.c
+@@ -7,7 +7,7 @@
+ 
+ /* Sanity check: sandbox may be version specific.  Minimum and maximum LUA_VERSION_NUM
+  * expected by this version of NetHack. */
+-#define NHL_MIN_VERSION_NUM_EXPECTED 505
++#define NHL_MIN_VERSION_NUM_EXPECTED 504
+ #define NHL_MAX_VERSION_NUM_EXPECTED 505
+ 
+ #ifdef NHL_SANDBOX
+@@ -2582,6 +2582,13 @@
+ 
+ DISABLE_WARNING_CONDEXPR_IS_CONSTANT
+ 
++/* The JS port runs Lua 5.4.8; report the reference's 5.5.1 as it does. */
++#undef LUA_COPYRIGHT
++#define LUA_COPYRIGHT "Lua 5.5.1  Copyright (C) 1994-2026 Lua.org, PUC-Rio"
++#define LUA_VERSION_MAJOR_N 5
++#define LUA_VERSION_MINOR_N 5
++#define LUA_VERSION_RELEASE_N 1
++
+ const char *
+ get_lua_version(void)
+ {
+@@ -3210,7 +3217,7 @@
+         nud->sid = ++gl.lua_sid;
+     }
+ 
+-    lua_State *L = lua_newstate(nhl_alloc, nud , 0);
++    lua_State *L = lua_newstate(nhl_alloc, nud);
+     if (!L)
+         panic("NULL lua_newstate");
+ 

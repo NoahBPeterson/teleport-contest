@@ -18,10 +18,18 @@ import path from 'node:path';
 const REF = 'nethack-c/recorder/';
 const TREE = 'nethack-c/js-tree/';
 const PATCHES = 'nethack-c/js-patches';
+const LUA_548 = 'nethack-c/recorder-phase1-5.0.0/lib/lua-5.4.8/src';
 
 // rsync keeps the reference's mtimes, so unpatched files keep their cached ASTs.
 execFileSync('rsync', ['-a', '--delete', '--exclude', 'install/', '--exclude', '*.o', '--exclude', '*.a',
     '--exclude', 'nethack', '--exclude', 'recover', REF, TREE], { stdio: 'inherit' });
+
+// Lua stays at Phase I's 5.4.8 (the reference moved to 5.5.1): the transpiled
+// Lua modules then keep their Phase I bytes. 005-lua-5.4.8.patch adapts nhlua.c.
+// After switching Lua versions, re-dump the Lua ASTs with --force: rsync keeps
+// the old mtimes, so the AST cache would not notice.
+execFileSync('rsync', ['-a', '--delete', '--exclude', '*.o', '--exclude', '*.a',
+    `${LUA_548}/`, `${TREE}nhlua/lua/src/`], { stdio: 'inherit' });
 
 const touched = new Set();
 for (const name of fs.readdirSync(PATCHES).filter((f) => f.endsWith('.patch')).sort()) {

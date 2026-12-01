@@ -15,7 +15,7 @@
 import * as Y from '../../yield-rt.js';
 import { cjob, runModule } from './bridge.mjs';
 
-const LUA_REGISTRYINDEX = -(0x3fffffff + 1000); // lua.h: -(INT_MAX/2 + 1000)
+const LUA_REGISTRYINDEX = -1001000; // Lua 5.4 lua.h: -LUAI_MAXSTACK - 1000
 const DES_OPS = ['door', 'engraving', 'exclusion', 'feature', 'ladder', 'level_flags', 'level_init', 'levregion',
     'map', 'monster', 'non_diggable', 'non_passwall', 'object', 'region', 'stair', 'teleport_region', 'terrain', 'trap'];
 

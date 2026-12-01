@@ -249,7 +249,7 @@ function l_obj_gc(L) {
  */
 function l_obj_push(L, otmp) {
     let lo = lua_newuserdatauv(L, 16n, 1);
-    (lua_getfield(L, -1073742823, (__s_obj)));
+    (lua_getfield(L, -1001000, (__s_obj)));
     lua_setmetatable(L, -2);
 
     cptr.stI32(lo, 0);
@@ -1109,7 +1109,7 @@ export function l_obj_register(L) {
     /* Table of instance methods (e.g. an_object:isnull())
        and static methods (e.g. obj.new("dagger")). */
     (
-        luaL_checkversion_(L, 505, 136n),
+        luaL_checkversion_(L, 504, 136n),
         lua_createtable(L, 0, Number(BigInt.asIntN(32, BigInt.asUintN(64, 256n / 16n - 1n)))),
         luaL_setfuncs(L, l_obj_methods, 0)
     );
@@ -1124,7 +1124,7 @@ export function l_obj_register(L) {
     /* Don't let lua code mess with the real metatable.
        Instead offer a fake one that only contains __gc. */
     (
-        luaL_checkversion_(L, 505, 136n),
+        luaL_checkversion_(L, 504, 136n),
         lua_createtable(L, 0, Number(BigInt.asIntN(32, BigInt.asUintN(64, 32n / 16n - 1n)))),
         luaL_setfuncs(L, l_obj_meta, 0)
     );

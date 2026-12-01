@@ -150,7 +150,7 @@ function l_selection_push_new(L) {
     let tmp = selection_new();
     let sel = lua_newuserdatauv(L, 32n, 1);
 
-    (lua_getfield(L, -1073742823, (__s_selection)));
+    (lua_getfield(L, -1001000, (__s_selection)));
     lua_setmetatable(L, -2);
 
     cptr.memcpy(sel, tmp, 32);
@@ -165,7 +165,7 @@ function l_selection_push_new(L) {
 export function l_selection_push_copy(L, tmp) {
     let sel = lua_newuserdatauv(L, 32n, 1);
 
-    (lua_getfield(L, -1073742823, (__s_selection)));
+    (lua_getfield(L, -1001000, (__s_selection)));
     lua_setmetatable(L, -2);
 
     cptr.memcpy(sel, tmp, 32);
@@ -1268,7 +1268,7 @@ cptr.stPtro(l_selection_meta, 128 + $luaL_Reg_func, null);
 export function l_selection_register(L) {
     /* Table of instance methods and static methods. */
     (
-        luaL_checkversion_(L, 505, 136n),
+        luaL_checkversion_(L, 504, 136n),
         lua_createtable(L, 0, Number(BigInt.asIntN(32, BigInt.asUintN(64, 400n / 16n - 1n)))),
         luaL_setfuncs(L, l_selection_methods, 0)
     );
@@ -1284,7 +1284,7 @@ export function l_selection_register(L) {
     /* Don't let lua code mess with the real metatable.
        Instead offer a fake one that only contains __gc. */
     (
-        luaL_checkversion_(L, 505, 136n),
+        luaL_checkversion_(L, 504, 136n),
         lua_createtable(L, 0, Number(BigInt.asIntN(32, BigInt.asUintN(64, 144n / 16n - 1n)))),
         luaL_setfuncs(L, l_selection_meta, 0)
     );
