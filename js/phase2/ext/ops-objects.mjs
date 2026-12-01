@@ -36,9 +36,10 @@ export const objBit = (W, o, name, v) => {
 export function findObject(W, oid, { hero = true, floor = true, buried = false, monsters = false } = {}) {
     const { cptr, FLD, d } = W;
     const level = cptr.add(d.svl, FLD.instance_globals_saved_l_level);
+    const hit = typeof oid === 'function' ? oid : (o) => (cptr.ldI32o(o, FLD.obj_o_id) >>> 0) === oid; // an oid or a test
     const search = (chain) => {
         for (let o = chain; o; o = cptr.ldPtro(o, 0)) {
-            if ((cptr.ldI32o(o, FLD.obj_o_id) >>> 0) === oid) return o;
+            if (hit(o)) return o;
             const inner = search(cptr.ldPtro(o, FLD.obj_cobj));
             if (inner) return inner;
         }

@@ -11,7 +11,7 @@
 import * as Y from '../../yield-rt.js';
 import { cjob } from './bridge.mjs';
 import { permuteRectangles } from './permute.mjs';
-import { objectOps } from './ops-objects.mjs';
+import { objectOps, findObject } from './ops-objects.mjs';
 import { monsterOps } from './ops-monsters.mjs';
 
 const CLASS_SYMBOLS = ' ]' + ')[="(%!?+/$*`0_.'; // def_oc_syms[oclass].sym (ILLOBJ_CLASS is 1)
@@ -59,9 +59,14 @@ export function worldOf(host) {
             };
         },
         objByOid(oid, chain) { for (let o = chain; o; o = cptr.ldPtro(o, 0)) if ((cptr.ldI32o(o, FLD.obj_o_id) >>> 0) === oid) return o; return null; },
+        /** An object type's name (obj_descr[oc_name_idx].oc_name). */
+        otypName: (otyp) => str(cptr.ldPtro(c.objects.obj_descr, cptr.ldI16o(cptr.add(c.objects.objects, otyp * FLD.sizeof_objclass), 0) * FLD.sizeof_objdescr)),
+        /** Does the level hold a module monster or object (anywhere, any depth)? bones.c can_make_bones */
+        holdsModuleType: () => w.monsters().some((m) => w.live(m) && cptr.ldI32o(cptr.ldPtro(m, FLD.monst_data), FLD.permonst_pmidx) >= NHC.NUMMONS)
+            || !!findObject(w, (o) => cptr.ldI16o(o, FLD.obj_otyp) >= NHC.NUM_OBJECTS, { buried: true, monsters: true }),
         objView(o) {
             const otyp = cptr.ldI16o(o, FLD.obj_otyp), row = cptr.add(c.objects.objects, otyp * FLD.sizeof_objclass);
-            const id = str(cptr.ldPtro(c.objects.obj_descr, cptr.ldI16o(row, 0) * FLD.sizeof_objdescr));
+            const id = w.otypName(otyp);
             const oextra = cptr.ldPtro(o, FLD.obj_oextra), bits = cptr.add(o, FLD.obj_olocked);
             return {
                 oid: cptr.ldI32o(o, FLD.obj_o_id) >>> 0, id,

@@ -23,6 +23,13 @@ import { builderApi } from './des.mjs';
 import { worldOf, runtimeOps, landTransfer } from './ops.mjs';
 
 /** Events a module may listen to, and how a listener's answer ends the loop (API.md §3). */
+// attack_monster kinds (API.md): buzz() rays by abs(type) % 10, and the bhitm()
+// beams whose object names differ from their kind
+const RAYS = ['magic-missile', 'fire', 'cold', 'sleep', 'death', 'lightning', 'poison-gas', 'acid'];
+const BEAMS = { 'force bolt': 'striking', 'slow monster': 'slow', 'speed monster': 'speed', 'undead turning': 'turn-undead',
+    'turn undead': 'turn-undead', 'make invisible': 'invisibility', 'wizard lock': 'locking', knock: 'opening',
+    'extra healing': 'healing', 'full healing': 'healing' };
+
 const EVENTS = {
     cmd_before: 'false', hero_step: 'false', hero_kick: 'false', hero_climb: 'false', pick_lock: 'false',
     monster_action: 'false', monster_attack_hero: 'false', attack_monster: 'false', hero_attack_monster: 'false',
@@ -148,11 +155,16 @@ export class ExtensionHost {
         }
         case NHC.EXT_LIFESAVE: return (yield* this.dispatch('monster_lifesave', w.monView(p))) === true ? 1 : 0;
         case NHC.EXT_CHAT: return (yield* this.dispatch('chat', w.monView(p))) === true ? 1 : 0;
-        case NHC.EXT_HERO_ATTACK: {
-            const target = { ...w.monView(p), kind: cptr.cstr(s) };
+        case NHC.EXT_HERO_ATTACK: { // a = 1: attack_monster only; b: the beam's otyp or the ray's kind
             const owned = cptr.ldI32o(cptr.ldPtro(p, FLD.monst_data), FLD.permonst_pmidx) >= NHC.NUMMONS;
+            if (a && !owned) return 0;
+            let kind = cptr.cstr(s);
+            if (kind === 'ray') kind = RAYS[b];
+            else if (kind === 'bhitm') kind = w.otypName(b), kind = BEAMS[kind] ?? kind.replaceAll(' ', '-');
+            if (kind !== 'melee' && kind !== 'projectile') kind = `magic:${kind}`;
+            const target = { ...w.monView(p), kind };
             if (owned && (yield* this.dispatch('attack_monster', target)) === false) return 1;
-            return (yield* this.dispatch('hero_attack_monster', target)) === false ? 1 : 0;
+            return !a && (yield* this.dispatch('hero_attack_monster', target)) === false ? 1 : 0;
         }
         case NHC.EXT_OBJECT_USED: {
             const how = cptr.cstr(s);
@@ -225,13 +237,18 @@ export class ExtensionHost {
         case NHC.EXT_LIKE_OTYP: return t.likeOtyp[a - NHC.NUM_OBJECTS] ?? a;
         case NHC.EXT_LIKE_PM: return t.likePm[a - NHC.NUMMONS] ?? a;
         case NHC.EXT_MAP_GLYPH: return this.mapGlyph(a, b, p);
-        case NHC.EXT_FLUSH: this.reflections.markForFlush(); return 0;
+        case NHC.EXT_FLUSH: return this.reflections.nextStale(a);
         case NHC.EXT_NARTI: return t.artifacts.size;
         case NHC.EXT_FLOAT_AT: return this.floatAt(a, b) ? 1 : 0;
         case NHC.EXT_NO_HOLD: return t.byIndex.get(`objects:${a}`)?.spec.holds === false ? 1 : 0;
         case NHC.EXT_NOVEL: return t.byIndex.get(`objects:${a}`)?.like === NHC.SPE_NOVEL ? 1 : 0;
         case NHC.EXT_INVOKABLE: return t.byIndex.get(`objects:${a}`)?.spec.invokable === true ? 1 : 0;
         case NHC.EXT_ARTI_KNOWN: return t.byIndex.get(`artifacts:${a}`)?.spec.identified === true ? 1 : 0;
+        case NHC.EXT_SOLVED: { // API.md "level.completionState": the entry level is the bottom one
+            const lvs = this.branch?.levels, lv = lvs?.[lvs.length - a];
+            return lv ? (this.branchState(lv.completionState) === true ? 2 : 1) : 0;
+        }
+        case NHC.EXT_NO_BONES: return this.world?.holdsModuleType() ? 1 : 0; // API.md "no bones"
         case NHC.EXT_DOOR_CTX: { // DOORMSG (extmod.h): set, end, or "is a door line pending?"
             if (p) {
                 const [action, command] = this.graph.cptr.cstr(p).split('/');
@@ -249,10 +266,14 @@ export class ExtensionHost {
      */
     floatAt(x, y) {
         const level = this.branch && this.world && this.branch.levels.find((lv) => lv.id === this.world.heroView().level);
-        const at = level?.floatState && this.loaded.find((m) => m.definition === this.branch).state.get(level.floatState);
-        if (!at) return false;
-        const [fx, fy] = JSON.parse(at) ?? [];
+        const [fx, fy] = (level?.floatState && this.branchState(level.floatState)) || [];
         return Number.isInteger(fx) && Number.isInteger(fy) && fx === x && fy === y && this.world.onMap(fx, fy);
+    }
+
+    /** The replacement branch's module state value `key` (parsed), or undefined. */
+    branchState(key) {
+        const m = this.loaded.find((l) => l.definition === this.branch);
+        return m?.state.has(key) ? JSON.parse(m.state.get(key)) : undefined;
     }
 
     /** ext_text: a string for C, or null. */
@@ -278,6 +299,15 @@ export class ExtensionHost {
             return named(level?.waterNames?.find(({ area: r }) => !r || (x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3]))?.name);
         }
         case NHC.EXT_DOOR_TEXT: { const text = this.doorLine?.text; this.doorLine = null; return named(text); }
+        case NHC.EXT_RULES_NAME: return named(this.branch?.rulesName); // API.md "definition.rulesName"
+        case NHC.EXT_CONDUCT: { // API.md "definition.conducts": "" once broken
+            const k = this.branch?.conducts?.[a];
+            return k ? cptr.lit(this.branchState(k.state) === true ? '' : k.text) : null;
+        }
+        case NHC.EXT_NOTICE: { // API.md "export const notices": a title (a < 0), else a text line
+            const all = this.loaded.flatMap((m) => m.ns.notices ?? []);
+            return named(a < 0 ? all[-a - 1]?.title : all[a >> 12]?.text.replace(/\n$/, '').split('\n')[a & 4095]);
+        }
         }
         return null;
     }
@@ -294,6 +324,10 @@ export class ExtensionHost {
             if (typeof ns.install !== 'function') throw refuse(listing.id, 'the entry file must export install(api)');
             const mod = { listing, ns, state: new Map(), definition: null };
             if (ns.definition !== undefined) mod.definition = checkDefinition(listing, ns.definition);
+            // API.md "export const notices": printable ASCII, a 1-60 character title, text lines of at most 79
+            if (ns.notices !== undefined && !(Array.isArray(ns.notices) && ns.notices.every((n) => /^[ -~]{1,60}$/.test(n?.title)
+                && typeof n.text === 'string' && n.text.split('\n').every((l) => /^[ -~]{0,79}$/.test(l)))))
+                throw refuse(listing.id, 'notices must be [{ title, text }] of printable ASCII (titles 1-60, lines up to 79 characters)');
             mod.state.set('__host_enabled', 'true'); // the host's own key in every saved entry
             this.loaded.push(mod);
             ns.install(this.api(mod));
@@ -481,6 +515,7 @@ function savableJson(value) {
 function reflectionOverlays(host) {
     const targets = new Map(); // "x,y" -> [sx, sy]
     const painted = new Map(); // "x,y" -> the glyph last drawn there (null: none)
+    let stale = [];            // targets left to redraw in this flush (nextStale)
     let painting = false;
     /** What the source shows: the hero, else a monster (seen or not), else the top floor object; or null. */
     const sourceGlyph = ([sx, sy]) => {
@@ -495,18 +530,16 @@ function reflectionOverlays(host) {
         clear: () => { targets.clear(); painted.clear(); },
         save: () => [new Map(targets), new Map(painted)],
         load([t, p]) { targets.clear(); painted.clear(); t.forEach((v, k) => targets.set(k, v)); p.forEach((v, k) => painted.set(k, v)); },
-        /** Mark every target for redrawing (gg.gbuf[y][x].gnew and the row's start/stop), as newsym_force does. */
-        markForFlush() {
-            if (!targets.size) return;
-            const { cptr, FLD, d } = host.world, gg = d.gg;
-            for (const [key, src] of targets) {
-                if (painted.get(key) === sourceGlyph(src)) continue; // still showing what stands there
-                const [x, y] = key.split(',').map(Number);
-                cptr.st1o(gg, y * FLD.sizeof_gbuf_entry_x80 + x * FLD.sizeof_gbuf_entry, 1); // gnew (xint8)
-                const start = FLD.instance_globals_g_gbuf_start + 2 * y, stop = FLD.instance_globals_g_gbuf_stop + 2 * y;
-                if (cptr.ldI16o(gg, start) > x) cptr.stI16o(gg, start, x);
-                if (cptr.ldI16o(gg, stop) < x) cptr.stI16o(gg, stop, x);
-            }
+        /**
+         * flush_screen() redraws (newsym) each target whose source no longer
+         * shows what was painted: the gbuf keeps the glyphinfo drawn at
+         * show_glyph() time, so a flush alone would print the stale one.
+         * a = 0 starts the round; returns x * 256 + y, or 0 when done.
+         */
+        nextStale(a) {
+            if (!a) stale = [...targets].filter(([key, src]) => painted.get(key) !== sourceGlyph(src)).map(([key]) => key);
+            const [x, y] = stale.shift()?.split(',').map(Number) ?? [];
+            return x === undefined ? 0 : x * 256 + y;
         },
         /** Draw the target's overlay into glyph_info `info`; whether it has one. */
         paint(x, y, info) {

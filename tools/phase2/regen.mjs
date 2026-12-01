@@ -46,13 +46,26 @@ if (patchName) {
         if (files.some((f) => text.includes(`+++ b/${f}`)))
             spawnSync('patch', ['-p1', '-s', '-f', '-d', base, '-i', path.resolve(PATCHES, p)], { stdio: 'ignore' });
     }
+    // The tree has the later patches applied too: diff against a copy with
+    // those that touch our files reversed, so this patch keeps only its own.
+    const mine = fs.mkdtempSync(path.join(os.tmpdir(), 'regen-mine-'));
+    for (const f of files) {
+        fs.mkdirSync(path.dirname(path.join(mine, f)), { recursive: true });
+        fs.copyFileSync(path.join(TREE, f), path.join(mine, f));
+    }
+    for (const p of fs.readdirSync(PATCHES).filter((n) => n.endsWith('.patch') && n > patchName).sort().reverse()) {
+        const text = fs.readFileSync(path.join(PATCHES, p), 'utf8');
+        if (files.some((f) => text.includes(`+++ b/${f}`)))
+            spawnSync('patch', ['-p1', '-s', '-R', '-f', '-d', mine, '-i', path.resolve(PATCHES, p)], { stdio: 'ignore' });
+    }
     let out = '';
     for (const f of files) {
-        const a = path.join(base, f), b = path.join(TREE, f);
+        const a = path.join(base, f), b = path.join(mine, f);
         out += spawnSync('diff', ['-u', '--label', `a/${f}`, '--label', `b/${f}`, fs.existsSync(a) ? a : '/dev/null', b],
             { encoding: 'utf8' }).stdout;
     }
     fs.rmSync(base, { recursive: true, force: true });
+    fs.rmSync(mine, { recursive: true, force: true });
     fs.writeFileSync(patchPath, out);
     console.log(`regen: ${patchPath} rewritten (${files.length} files)`);
 }

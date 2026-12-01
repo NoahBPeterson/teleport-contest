@@ -67,6 +67,7 @@ let lastTop = '';
 for (const e of entries) {
     if (typeof e === 'string') for (const k of [...e]) await press(k);
     else if (e.tp) {
+        if (obs.screen.cursor.row === 0) await press('\u0012'); // ^R: the cursor back on the hero
         const [hx, hy] = [obs.screen.cursor.col + 1, obs.screen.cursor.row - 1]; // at a command the cursor is on the hero (map column x is screen column x - 1)
         for (const k of ['\u0014', ...steer(hx, hy, ...e.tp), '.']) await press(k);
     } else if (e.state) console.log(`state ${e.state} = ${JSON.stringify((await moduleState())[e.state])}`);
