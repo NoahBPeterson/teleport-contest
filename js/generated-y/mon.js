@@ -29,8 +29,8 @@ import {
 } from './nhprop.js';
 import {
     WIN_MESSAGE, c_common_strings, c_obj_colors, cg, disp, flags, ga, gb, gd, gi, gl, gm, gn, gp,
-    gs, gt, gu, gv, gy, gz, iflags, program_state, svc, svd, svk, svl, svm, svq, u, uball, uchain,
-    uwep
+    gs,
+    gt, gu, gv, gy, gz, iflags, program_state, svc, svd, svk, svl, svm, svq, u, uball, uchain, uwep
 } from './decl.js';
 import {
     There, You, You_feel, You_hear, You_see, impossible, livelog_printf, pline, pline_The,
@@ -82,7 +82,8 @@ import {
 import { bury_an_obj } from './dig.js';
 import {
     canseemon, docrt, flash_glyph_at, glyph_pm, newsym, see_monsters, sensemon, shieldeff,
-    swallowed, unmap_object
+    swallowed,
+    unmap_object
 } from './display.js';
 import {
     dist2, eos, highc, mungspaces, nh_snprintf, online2, ordin, s_suffix, sgn, strncmpi, upstart

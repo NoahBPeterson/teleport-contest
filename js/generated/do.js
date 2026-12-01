@@ -52,7 +52,8 @@ import {
 import { recalc_block_point, vision_recalc, vision_reset } from './vision.js';
 import {
     healmon, iter_mons, kill_genocided_monsters, m_in_air, m_into_limbo, maybe_set_terrain_effects,
-    mnexto, mondied, newcham, pm_to_cham, set_ustuck, wake_nearto, zombie_form
+    mnexto, mondied, newcham,
+    pm_to_cham, set_ustuck, wake_nearto, zombie_form
 } from './mon.js';
 import { buried_ball_to_punishment, bury_objs, rot_corpse, use_pick_axe2 } from './dig.js';
 import {
@@ -220,16 +221,17 @@ const $NHFILE_mode = FLD.NHFILE_mode, $NHFILE_structlevel = FLD.NHFILE_structlev
       $sinfo_in_idlecheckpoint = FLD.sinfo_in_idlecheckpoint,
       $sinfo_in_self_recover = FLD.sinfo_in_self_recover,
       $sinfo_something_worth_saving = FLD.sinfo_something_worth_saving,
-      $sizeof_dungeon = FLD.sizeof_dungeon, $sizeof_linfo = FLD.sizeof_linfo,
-      $sizeof_menu_item = FLD.sizeof_menu_item, $sizeof_mvitals = FLD.sizeof_mvitals,
-      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
-      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
-      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_symdef = FLD.sizeof_symdef,
-      $stairway_isladder = FLD.stairway_isladder, $stairway_sy = FLD.stairway_sy,
-      $stairway_u_traversed = FLD.stairway_u_traversed, $stairway_up = FLD.stairway_up,
-      $symdef_explanation = FLD.symdef_explanation, $trap_dst = FLD.trap_dst,
-      $trap_madeby_u = FLD.trap_madeby_u, $trap_tseen = FLD.trap_tseen, $trap_ttyp = FLD.trap_ttyp,
-      $trap_tx = FLD.trap_tx, $trap_ty = FLD.trap_ty, $u_conduct_gnostic = FLD.u_conduct_gnostic,
+      $sizeof_dungeon = FLD.sizeof_dungeon,
+      $sizeof_linfo = FLD.sizeof_linfo, $sizeof_menu_item = FLD.sizeof_menu_item,
+      $sizeof_mvitals = FLD.sizeof_mvitals, $sizeof_objclass = FLD.sizeof_objclass,
+      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
+      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
+      $sizeof_symdef = FLD.sizeof_symdef, $stairway_isladder = FLD.stairway_isladder,
+      $stairway_sy = FLD.stairway_sy, $stairway_u_traversed = FLD.stairway_u_traversed,
+      $stairway_up = FLD.stairway_up, $symdef_explanation = FLD.symdef_explanation,
+      $trap_dst = FLD.trap_dst, $trap_madeby_u = FLD.trap_madeby_u, $trap_tseen = FLD.trap_tseen,
+      $trap_ttyp = FLD.trap_ttyp, $trap_tx = FLD.trap_tx, $trap_ty = FLD.trap_ty,
+      $u_conduct_gnostic = FLD.u_conduct_gnostic,
       $u_event_gehennom_entered = FLD.u_event_gehennom_entered,
       $u_roleplay_deaf = FLD.u_roleplay_deaf,
       $window_procs_win_mark_synch = FLD.window_procs_win_mark_synch, $you_atemp = FLD.you_atemp,

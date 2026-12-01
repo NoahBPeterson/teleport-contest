@@ -21,7 +21,8 @@ import {
 import {
     In_W_tower, In_hell, In_mines, In_quest, Is_botlevel, On_W_tower_level, assign_level, depth,
     dunlevs_in_dungeon, find_hell, find_level_substr, get_level, ledger_no, lev_by_name, on_level,
-    print_dungeon, single_level_branch, surface, u_on_newpos
+    print_dungeon,
+    single_level_branch, surface, u_on_newpos
 } from './dungeon.js';
 import {
     WIN_MESSAGE, a11y, c_common_strings, cg, disp, flags, gc, gi, go, gs, gu, gv, gy, iflags, svd,
@@ -158,17 +159,18 @@ const $Gender_his = FLD.Gender_his, $Role_mnum = FLD.Role_mnum,
       $permonst_mflags3 = FLD.permonst_mflags3, $permonst_mlet = FLD.permonst_mlet,
       $permonst_msound = FLD.permonst_msound, $prop_blocked = FLD.prop_blocked,
       $prop_intrinsic = FLD.prop_intrinsic, $rm_roomno = FLD.rm_roomno, $rm_typ = FLD.rm_typ,
-      $s_level_dlevel = FLD.s_level_dlevel, $sizeof_Gender = FLD.sizeof_Gender,
-      $sizeof_coord = FLD.sizeof_coord, $sizeof_dungeon = FLD.sizeof_dungeon,
-      $sizeof_menu_item = FLD.sizeof_menu_item, $sizeof_objclass = FLD.sizeof_objclass,
-      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
-      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
-      $sizeof_tporttypes = FLD.sizeof_tporttypes, $stairway_isladder = FLD.stairway_isladder,
-      $stairway_next = FLD.stairway_next, $stairway_sy = FLD.stairway_sy,
-      $stairway_tolev = FLD.stairway_tolev, $stairway_up = FLD.stairway_up,
-      $tporttypes_menudesc = FLD.tporttypes_menudesc, $trap_dst = FLD.trap_dst,
-      $trap_launch = FLD.trap_launch, $trap_once = FLD.trap_once, $trap_tseen = FLD.trap_tseen,
-      $trap_ttyp = FLD.trap_ttyp, $u_event_invoked = FLD.u_event_invoked,
+      $s_level_dlevel = FLD.s_level_dlevel,
+      $sizeof_Gender = FLD.sizeof_Gender, $sizeof_coord = FLD.sizeof_coord,
+      $sizeof_dungeon = FLD.sizeof_dungeon, $sizeof_menu_item = FLD.sizeof_menu_item,
+      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
+      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
+      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_tporttypes = FLD.sizeof_tporttypes,
+      $stairway_isladder = FLD.stairway_isladder, $stairway_next = FLD.stairway_next,
+      $stairway_sy = FLD.stairway_sy, $stairway_tolev = FLD.stairway_tolev,
+      $stairway_up = FLD.stairway_up, $tporttypes_menudesc = FLD.tporttypes_menudesc,
+      $trap_dst = FLD.trap_dst, $trap_launch = FLD.trap_launch, $trap_once = FLD.trap_once,
+      $trap_tseen = FLD.trap_tseen, $trap_ttyp = FLD.trap_ttyp,
+      $u_event_invoked = FLD.u_event_invoked,
       $window_procs_win_create_nhwindow = FLD.window_procs_win_create_nhwindow,
       $window_procs_win_destroy_nhwindow = FLD.window_procs_win_destroy_nhwindow,
       $window_procs_win_display_nhwindow = FLD.window_procs_win_display_nhwindow,
@@ -1824,16 +1826,16 @@ export function level_tele() {
             continue;
         }
         case 16: {
-            __pc = 13;
+            __pc = 31;
             continue;
         }
-        case 13: {
+        case 31: {
             if (wizard() &&
                     (protolev = find_level_substr(cptr.decay(buf))) !==
-                        null) { __pc = 20; continue; }
-            __pc = 21; continue;
+                        null) { __pc = 32; continue; }
+            __pc = 13; continue;
         }
-        case 20: {
+        case 32: {
             cptr.stI16(newlevel, cptr.ldI16o(protolev, $s_level_dlevel));
             cptr.stI16o(
                 newlevel,
@@ -1845,11 +1847,11 @@ export function level_tele() {
             __pc = 19;
             continue;
         }
-        case 21: {
-            if (wizard() && !strcmp(cptr.decay(buf), __s_query)) { __pc = 23; continue; }
-            __pc = 24; continue;
+        case 13: {
+            if (wizard() && !strcmp(cptr.decay(buf), __s_query)) { __pc = 20; continue; }
+            __pc = 21; continue;
         }
-        case 23: {
+        case 20: {
             __pc = 1;
             continue;
         }
@@ -1884,16 +1886,16 @@ export function level_tele() {
                 }
             }
             force_dest = 1;
-            __pc = 22;
+            __pc = 33;
             continue;
         }
-        case 24: {
+        case 21: {
             if ((newlev = lev_by_name(cptr.decay(buf))) == 0)
                 newlev = atoi(cptr.decay(buf));
-            __pc = 22;
+            __pc = 33;
             continue;
         }
-        case 22: {
+        case 33: {
             __pc = 19;
             continue;
         }
@@ -1907,17 +1909,17 @@ export function level_tele() {
             continue;
         }
         case 6: {
-            if (newlev == 0) { __pc = 26; continue; }
-            __pc = 25; continue;
+            if (newlev == 0) { __pc = 23; continue; }
+            __pc = 22; continue;
         }
-        case 26: {
-            if (trycnt >= 10) { __pc = 28; continue; }
-            __pc = 27; continue;
+        case 23: {
+            if (trycnt >= 10) { __pc = 25; continue; }
+            __pc = 24; continue;
         }
-        case 28: {
+        case 25: {
             { __pc = 2; continue; }
         }
-        case 27: {
+        case 24: {
             if (yn_function(__s_go_to_nowhere_are_you_sure, cptr.decay(ynqchars), 113, 1) != 121)
                 return;
             You(
@@ -1949,7 +1951,7 @@ export function level_tele() {
             );
             return;
         }
-        case 25: {
+        case 22: {
 
             /* if in Knox and the requested level > 0, stay put.
              * we let negative values requests fall into the "heaven" loop.
@@ -2028,13 +2030,13 @@ export function level_tele() {
 
             cptr.st1o2(svk, 0, 1, $kinfo_name, 0);  /* still alive, so far... */
             if (cptr.ld1so(iflags, $instance_flags_debug_fuzzer) &&
-                    newlev < 0) { __pc = 30; continue; }
-            __pc = 29; continue;
+                    newlev < 0) { __pc = 27; continue; }
+            __pc = 26; continue;
         }
-        case 30: {
+        case 27: {
             { __pc = 2; continue; }
         }
-        case 29: {
+        case 26: {
             if (newlev < 0 && !force_dest) {
                 if (cptr.ld1so(u, $you_ushops0)) {
                     /* take unpaid inventory items off of shop bills */

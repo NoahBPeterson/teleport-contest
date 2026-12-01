@@ -25,7 +25,8 @@ import {
 import {
     Doname2, The, Tobjnam, Yname2, Ysimple_name2, an, ansimpleoname, corpse_xname, doname,
     doname_with_price, doname_with_price_and_cgender, killer_xname, makesingular, otense, safe_qbuf,
-    the, thesimpleoname, vtense, xname, yname, ysimple_name
+    the, thesimpleoname, vtense,
+    xname, yname, ysimple_name
 } from './objnam.js';
 import {
     add_menu, add_menu_heading, add_menu_str, getlin, select_menu, windowprocs
@@ -38,9 +39,10 @@ import {
 } from './decl.js';
 import {
     addinv, askchain, carrying, check_for_puzzling_nonmerge, consume_obj_charge, count_buc,
-    count_unpaid, currency, dfeature_at, display_inventory, feel_cockatrice, freeinv, g_at, getobj,
-    hold_another_object, is_worn, let_to_name, look_here, merge_choice, nxtobj, prinv, sobj_at,
-    sortloot, tally_BUCX, unsortloot, update_inventory, useup, useupf, will_feel_cockatrice
+    count_unpaid, currency, dfeature_at,
+    display_inventory, feel_cockatrice, freeinv, g_at, getobj, hold_another_object, is_worn,
+    let_to_name, look_here, merge_choice, nxtobj, prinv, sobj_at, sortloot, tally_BUCX,
+    unsortloot, update_inventory, useup, useupf, will_feel_cockatrice
 } from './invent.js';
 import { mons } from './monst.js';
 import { dmgtype_fromattack, poly_when_stoned, stagger } from './mondata.js';
@@ -177,17 +179,17 @@ const $Gender_his = FLD.Gender_his, $Role_mnum = FLD.Role_mnum,
       $obj_spe = FLD.obj_spe, $obj_timed = FLD.obj_timed, $obj_unpaid = FLD.obj_unpaid,
       $obj_v = FLD.obj_v, $obj_where = FLD.obj_where, $objclass_oc_class = FLD.objclass_oc_class,
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
-      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
-      $oextra_omonst = FLD.oextra_omonst, $permonst_mflags1 = FLD.permonst_mflags1,
-      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_msize = FLD.permonst_msize,
-      $permonst_pmidx = FLD.permonst_pmidx, $prop_blocked = FLD.prop_blocked,
-      $prop_intrinsic = FLD.prop_intrinsic, $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ,
-      $sizeof_Gender = FLD.sizeof_Gender, $sizeof_class_sym = FLD.sizeof_class_sym,
-      $sizeof_glyphinfo = FLD.sizeof_glyphinfo, $sizeof_menu_item = FLD.sizeof_menu_item,
-      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
-      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
-      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_skills = FLD.sizeof_skills,
-      $trap_ttyp = FLD.trap_ttyp,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $oextra_omonst = FLD.oextra_omonst,
+      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
+      $permonst_msize = FLD.permonst_msize, $permonst_pmidx = FLD.permonst_pmidx,
+      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
+      $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ, $sizeof_Gender = FLD.sizeof_Gender,
+      $sizeof_class_sym = FLD.sizeof_class_sym, $sizeof_glyphinfo = FLD.sizeof_glyphinfo,
+      $sizeof_menu_item = FLD.sizeof_menu_item, $sizeof_objclass = FLD.sizeof_objclass,
+      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
+      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
+      $sizeof_skills = FLD.sizeof_skills, $trap_ttyp = FLD.trap_ttyp,
       $window_procs_win_clear_nhwindow = FLD.window_procs_win_clear_nhwindow,
       $window_procs_win_create_nhwindow = FLD.window_procs_win_create_nhwindow,
       $window_procs_win_destroy_nhwindow = FLD.window_procs_win_destroy_nhwindow,

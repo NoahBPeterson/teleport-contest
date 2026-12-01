@@ -22,8 +22,9 @@ import { nul_glyphinfo, reset_glyphmap } from './display.js';
 import { free_all_glyphmap_u } from './utf8map.js';
 import {
     apply_customizations, clear_all_glyphmap_colors, empty_glyphname_hash_indices,
-    glyphname_hash_indices_loaded, glyphrep_to_custom_map_entries, match_glyph,
-    populate_glyphname_hash_indices, purge_custom_entries
+    glyphname_hash_indices_loaded,
+    glyphrep_to_custom_map_entries, match_glyph, populate_glyphname_hash_indices,
+    purge_custom_entries
 } from './glyphs.js';
 import { lowc, mungspaces, nh_deterministic_qsort, nh_snprintf, strncmpi } from './hacklib.js';
 import { config_error_add } from './cfgfiles.js';

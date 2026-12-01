@@ -19,11 +19,12 @@ import { luaM_growaux_, luaM_shrinkvector_ } from './lmem.js';
 import { luaC_barrier_, luaC_step } from './lgc.js';
 import {
     luaK_checkstack, luaK_code, luaK_codeABCk, luaK_codeABx, luaK_codecheckglobal, luaK_codevABCk,
-    luaK_concat, luaK_dischargevars, luaK_exp2anyreg, luaK_exp2anyregup, luaK_exp2const,
-    luaK_exp2nextreg, luaK_exp2val, luaK_finish, luaK_fixline, luaK_getlabel, luaK_goiftrue,
-    luaK_indexed, luaK_infix, luaK_int, luaK_jump, luaK_nil, luaK_patchlist, luaK_patchtohere,
-    luaK_posfix, luaK_prefix, luaK_reserveregs, luaK_ret, luaK_self, luaK_semerror, luaK_setlist,
-    luaK_setoneret, luaK_setreturns, luaK_settablesize, luaK_storevar, luaK_vapar2local
+    luaK_concat, luaK_dischargevars,
+    luaK_exp2anyreg, luaK_exp2anyregup, luaK_exp2const, luaK_exp2nextreg, luaK_exp2val, luaK_finish,
+    luaK_fixline, luaK_getlabel, luaK_goiftrue, luaK_indexed, luaK_infix, luaK_int,
+    luaK_jump, luaK_nil, luaK_patchlist, luaK_patchtohere, luaK_posfix, luaK_prefix,
+    luaK_reserveregs, luaK_ret, luaK_self, luaK_semerror, luaK_setlist, luaK_setoneret,
+    luaK_setreturns, luaK_settablesize, luaK_storevar, luaK_vapar2local
 } from './lcode.js';
 import { gl, gt } from './decl.js';
 import { luaF_newLclosure, luaF_newproto } from './lfunc.js';
@@ -37,15 +38,15 @@ import { luaS_new } from './lstring.js';
 const $BlockCnt_firstgoto = FLD.BlockCnt_firstgoto, $BlockCnt_firstlabel = FLD.BlockCnt_firstlabel,
       $BlockCnt_insidetbc = FLD.BlockCnt_insidetbc, $BlockCnt_isloop = FLD.BlockCnt_isloop,
       $BlockCnt_nactvar = FLD.BlockCnt_nactvar, $BlockCnt_upval = FLD.BlockCnt_upval,
-      $ConsControl_maxtostore = FLD.ConsControl_maxtostore, $ConsControl_na = FLD.ConsControl_na,
-      $ConsControl_nh = FLD.ConsControl_nh, $ConsControl_t = FLD.ConsControl_t,
-      $ConsControl_tostore = FLD.ConsControl_tostore, $Dyndata_gt = FLD.Dyndata_gt,
-      $Dyndata_label = FLD.Dyndata_label, $FuncState_bl = FLD.FuncState_bl,
-      $FuncState_firstlabel = FLD.FuncState_firstlabel,
+      $ConsControl_maxtostore = FLD.ConsControl_maxtostore,
+      $ConsControl_na = FLD.ConsControl_na, $ConsControl_nh = FLD.ConsControl_nh,
+      $ConsControl_t = FLD.ConsControl_t, $ConsControl_tostore = FLD.ConsControl_tostore,
+      $Dyndata_gt = FLD.Dyndata_gt, $Dyndata_label = FLD.Dyndata_label,
+      $FuncState_bl = FLD.FuncState_bl, $FuncState_firstlabel = FLD.FuncState_firstlabel,
       $FuncState_firstlocal = FLD.FuncState_firstlocal, $FuncState_freereg = FLD.FuncState_freereg,
       $FuncState_iwthabs = FLD.FuncState_iwthabs, $FuncState_kcache = FLD.FuncState_kcache,
-      $FuncState_lasttarget = FLD.FuncState_lasttarget, $FuncState_ls = FLD.FuncState_ls,
-      $FuncState_nabslineinfo = FLD.FuncState_nabslineinfo,
+      $FuncState_lasttarget = FLD.FuncState_lasttarget,
+      $FuncState_ls = FLD.FuncState_ls, $FuncState_nabslineinfo = FLD.FuncState_nabslineinfo,
       $FuncState_nactvar = FLD.FuncState_nactvar, $FuncState_ndebugvars = FLD.FuncState_ndebugvars,
       $FuncState_needclose = FLD.FuncState_needclose, $FuncState_nk = FLD.FuncState_nk,
       $FuncState_np = FLD.FuncState_np, $FuncState_nups = FLD.FuncState_nups,
@@ -56,9 +57,10 @@ const $BlockCnt_firstgoto = FLD.BlockCnt_firstgoto, $BlockCnt_firstlabel = FLD.B
       $Labeldesc_nactvar = FLD.Labeldesc_nactvar, $Labeldesc_pc = FLD.Labeldesc_pc,
       $Labellist_n = FLD.Labellist_n, $Labellist_size = FLD.Labellist_size,
       $LexState_L = FLD.LexState_L, $LexState_brkn = FLD.LexState_brkn,
-      $LexState_buff = FLD.LexState_buff, $LexState_dyd = FLD.LexState_dyd,
-      $LexState_envn = FLD.LexState_envn, $LexState_fs = FLD.LexState_fs,
-      $LexState_glbn = FLD.LexState_glbn, $LexState_h = FLD.LexState_h,
+      $LexState_buff = FLD.LexState_buff,
+      $LexState_dyd = FLD.LexState_dyd, $LexState_envn = FLD.LexState_envn,
+      $LexState_fs = FLD.LexState_fs, $LexState_glbn = FLD.LexState_glbn,
+      $LexState_h = FLD.LexState_h,
       $LexState_linenumber = FLD.LexState_linenumber, $LexState_source = FLD.LexState_source,
       $LexState_t = FLD.LexState_t, $LocVar_endpc = FLD.LocVar_endpc,
       $LocVar_startpc = FLD.LocVar_startpc, $Proto_abslineinfo = FLD.Proto_abslineinfo,
@@ -73,15 +75,17 @@ const $BlockCnt_firstgoto = FLD.BlockCnt_firstgoto, $BlockCnt_firstlabel = FLD.B
       $Proto_sizep = FLD.Proto_sizep, $Proto_sizeupvalues = FLD.Proto_sizeupvalues,
       $Proto_source = FLD.Proto_source, $Proto_upvalues = FLD.Proto_upvalues,
       $TString_contents = FLD.TString_contents, $TString_marked = FLD.TString_marked,
-      $TString_shrlen = FLD.TString_shrlen, $TValue_tt_ = FLD.TValue_tt_,
-      $Token_seminfo = FLD.Token_seminfo, $Upvaldesc_idx = FLD.Upvaldesc_idx,
-      $Upvaldesc_instack = FLD.Upvaldesc_instack, $Upvaldesc_kind = FLD.Upvaldesc_kind,
-      $expdesc_f = FLD.expdesc_f, $expdesc_t = FLD.expdesc_t, $expdesc_u = FLD.expdesc_u,
-      $global_State_GCdebt = FLD.global_State_GCdebt,
-      $global_State_nilvalue = FLD.global_State_nilvalue, $lua_State_l_G = FLD.lua_State_l_G,
-      $lua_State_nCcalls = FLD.lua_State_nCcalls, $sizeof_Labeldesc = FLD.sizeof_Labeldesc,
+      $TString_shrlen = FLD.TString_shrlen,
+      $TValue_tt_ = FLD.TValue_tt_, $Token_seminfo = FLD.Token_seminfo,
+      $Upvaldesc_idx = FLD.Upvaldesc_idx, $Upvaldesc_instack = FLD.Upvaldesc_instack,
+      $Upvaldesc_kind = FLD.Upvaldesc_kind, $expdesc_f = FLD.expdesc_f, $expdesc_t = FLD.expdesc_t,
+      $expdesc_u = FLD.expdesc_u, $global_State_GCdebt = FLD.global_State_GCdebt,
+      $global_State_nilvalue = FLD.global_State_nilvalue,
+      $lua_State_l_G = FLD.lua_State_l_G, $lua_State_nCcalls = FLD.lua_State_nCcalls,
+      $sizeof_Labeldesc = FLD.sizeof_Labeldesc,
       $sizeof_LocVar = FLD.sizeof_LocVar, $sizeof_TValue = FLD.sizeof_TValue,
-      $sizeof_Upvaldesc = FLD.sizeof_Upvaldesc, $sizeof_Vardesc = FLD.sizeof_Vardesc;
+      $sizeof_Upvaldesc = FLD.sizeof_Upvaldesc,
+      $sizeof_Vardesc = FLD.sizeof_Vardesc;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_s_expected = cptr.lit("%s expected");
@@ -97,7 +101,7 @@ const __s_s_is_global_when_accessing_variable_s = cptr.lit("%s is global when ac
 const __s_env = cptr.lit("_ENV");
 const __s_variable_s_not_declared = cptr.lit("variable '%s' not declared");
 const __s_star = cptr.lit("*");
-const __s_goto_s_at_line_d_jumps_into_the_scope = cptr.lit("<goto %s> at line %d jumps into the scope of '%s'");
+const __s_goto_s_at_line_d_jumps_into_the_scope__2 = cptr.lit("<goto %s> at line %d jumps into the scope of '%s'");
 const __s_labels_gotos = cptr.lit("labels/gotos");
 const __s_no_visible_label_s_for_goto_at_line_d = cptr.lit("no visible label '%s' for <goto> at line %d");
 const __s_functions = cptr.lit("functions");
@@ -875,7 +879,7 @@ function* jumpscopeerror(ls, gt) {
             : __s_star;
     (yield* luaK_semerror(
         ls,
-        __s_goto_s_at_line_d_jumps_into_the_scope,
+        __s_goto_s_at_line_d_jumps_into_the_scope__2,
         ((cptr.ld1so((cptr.ldPtr(gt)), $TString_shrlen) >= 0)
             ? ((cptr.byteView(((cptr.add((cptr.ldPtr(gt)), $TString_contents))))))
             : cptr.ldPtro((cptr.ldPtr(gt)), $TString_contents)),

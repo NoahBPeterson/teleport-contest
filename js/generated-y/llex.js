@@ -24,14 +24,16 @@ import { luaZ_fill } from './lzio.js';
 // struct field offsets used below, bound at module scope so V8 folds them
 // (values from ./nhfield.js, which is the whole table)
 const $LexState_L = FLD.LexState_L, $LexState_brkn = FLD.LexState_brkn,
-      $LexState_buff = FLD.LexState_buff, $LexState_envn = FLD.LexState_envn,
-      $LexState_fs = FLD.LexState_fs, $LexState_glbn = FLD.LexState_glbn,
+      $LexState_buff = FLD.LexState_buff,
+      $LexState_envn = FLD.LexState_envn, $LexState_fs = FLD.LexState_fs,
+      $LexState_glbn = FLD.LexState_glbn,
       $LexState_h = FLD.LexState_h, $LexState_lastline = FLD.LexState_lastline,
       $LexState_linenumber = FLD.LexState_linenumber, $LexState_lookahead = FLD.LexState_lookahead,
       $LexState_source = FLD.LexState_source, $LexState_t = FLD.LexState_t,
       $LexState_z = FLD.LexState_z, $Mbuffer_buffsize = FLD.Mbuffer_buffsize,
-      $Mbuffer_n = FLD.Mbuffer_n, $TString_extra = FLD.TString_extra,
-      $TString_shrlen = FLD.TString_shrlen, $TString_tt = FLD.TString_tt,
+      $Mbuffer_n = FLD.Mbuffer_n,
+      $TString_extra = FLD.TString_extra, $TString_shrlen = FLD.TString_shrlen,
+      $TString_tt = FLD.TString_tt,
       $TValue_tt_ = FLD.TValue_tt_, $Token_seminfo = FLD.Token_seminfo, $ZIO_p = FLD.ZIO_p,
       $global_State_GCdebt = FLD.global_State_GCdebt, $lua_State_l_G = FLD.lua_State_l_G,
       $lua_State_top = FLD.lua_State_top;

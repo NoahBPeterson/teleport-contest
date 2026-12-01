@@ -72,6 +72,7 @@ import {
     RESET_BARREL as BARREL, RESET_BEGIN as BEGIN, RESET_END as END, stripResetBlock,
 } from './reset-census.mjs';
 import { fillItems, FMT_ON, FMT_COLS } from './jsfmt.mjs';
+import { baselineModule, captureLayout, fillItemsLike } from './layout-hint.mjs';
 
 /**
  * Does this declaration need anything doing to it, and what?
@@ -101,7 +102,7 @@ export const stripBlock = stripResetBlock;
  * two builds have two barrels, and a comment pointing at the other directory's
  * would be the sort of small lie that costs an hour later.
  */
-export function blockFor(src, file, genDirRel = 'js/generated') {
+export function blockFor(src, file, genDirRel = 'js/generated', oldCapture = null) {
     const { decls, warnings } = analyzeModule(src, { file });
     const bad = warnings.filter((w) => w.kind === 'unclassified');
     if (bad.length) {
@@ -118,7 +119,9 @@ export function blockFor(src, file, genDirRel = 'js/generated') {
 
     // filled to the column budget (tools/c2js/jsfmt.mjs) — decl.js's capture is
     // 150 bindings and was 2.5 KB on one line
-    const capLines = fillItems(items.map((it) => `S(${it.name})`), 8);
+    // oldCapture: the baseline build's line breaks for this list, kept where
+    // they still apply (tools/c2js/layout-hint.mjs) — layout only
+    const capLines = fillItemsLike(items.map((it) => `S(${it.name})`), 8, oldCapture, FMT_COLS, ',', fillItems);
     const put = items.map((it, i) => (it.rebind ? `${it.name} = P(r[${i}]);` : `P(r[${i}]);`));
 
     // Restores are one per line so a stack trace from a bad restore names the
@@ -377,7 +380,7 @@ function main(argv) {
         const base = stripBlock(orig);
         let next = base;
         if (!opts.strip) {
-            const b = blockFor(base, f, genDirRel);
+            const b = blockFor(base, f, genDirRel, captureLayout(baselineModule(f, [genDirRel])));
             if (b) { next = base + b.text; stateful.push(f); bindings += b.items.length; }
         }
         if (next !== orig) changes.push({ file: f, path: p, text: next });

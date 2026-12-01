@@ -27,17 +27,19 @@ const $AbsLineInfo_line = FLD.AbsLineInfo_line, $CClosure_nupvalues = FLD.CClosu
       $CClosure_tt = FLD.CClosure_tt, $CallInfo_callstatus = FLD.CallInfo_callstatus,
       $CallInfo_next = FLD.CallInfo_next, $CallInfo_previous = FLD.CallInfo_previous,
       $CallInfo_top = FLD.CallInfo_top, $CallInfo_u = FLD.CallInfo_u,
-      $LClosure_nupvalues = FLD.LClosure_nupvalues, $LClosure_p = FLD.LClosure_p,
-      $LClosure_upvals = FLD.LClosure_upvals, $Proto_abslineinfo = FLD.Proto_abslineinfo,
-      $Proto_code = FLD.Proto_code, $Proto_flag = FLD.Proto_flag, $Proto_k = FLD.Proto_k,
+      $LClosure_nupvalues = FLD.LClosure_nupvalues,
+      $LClosure_p = FLD.LClosure_p, $LClosure_upvals = FLD.LClosure_upvals,
+      $Proto_abslineinfo = FLD.Proto_abslineinfo, $Proto_code = FLD.Proto_code,
+      $Proto_flag = FLD.Proto_flag, $Proto_k = FLD.Proto_k,
       $Proto_lastlinedefined = FLD.Proto_lastlinedefined,
       $Proto_linedefined = FLD.Proto_linedefined, $Proto_lineinfo = FLD.Proto_lineinfo,
       $Proto_numparams = FLD.Proto_numparams, $Proto_sizeabslineinfo = FLD.Proto_sizeabslineinfo,
       $Proto_sizecode = FLD.Proto_sizecode, $Proto_sizelineinfo = FLD.Proto_sizelineinfo,
       $Proto_source = FLD.Proto_source, $Proto_upvalues = FLD.Proto_upvalues,
       $TString_contents = FLD.TString_contents, $TString_shrlen = FLD.TString_shrlen,
-      $TString_tt = FLD.TString_tt, $TString_u = FLD.TString_u, $TValue_tt_ = FLD.TValue_tt_,
-      $UpVal_v = FLD.UpVal_v, $global_State_GCdebt = FLD.global_State_GCdebt,
+      $TString_tt = FLD.TString_tt,
+      $TString_u = FLD.TString_u, $TValue_tt_ = FLD.TValue_tt_, $UpVal_v = FLD.UpVal_v,
+      $global_State_GCdebt = FLD.global_State_GCdebt,
       $global_State_tmname = FLD.global_State_tmname,
       $lua_Debug_currentline = FLD.lua_Debug_currentline,
       $lua_Debug_extraargs = FLD.lua_Debug_extraargs,
@@ -57,8 +59,8 @@ const $AbsLineInfo_line = FLD.AbsLineInfo_line, $CClosure_nupvalues = FLD.CClosu
       $lua_State_l_G = FLD.lua_State_l_G, $lua_State_oldpc = FLD.lua_State_oldpc,
       $lua_State_stack = FLD.lua_State_stack, $lua_State_status = FLD.lua_State_status,
       $lua_State_top = FLD.lua_State_top, $lua_State_transferinfo = FLD.lua_State_transferinfo,
-      $sizeof_AbsLineInfo = FLD.sizeof_AbsLineInfo, $sizeof_TValue = FLD.sizeof_TValue,
-      $sizeof_Upvaldesc = FLD.sizeof_Upvaldesc;
+      $sizeof_AbsLineInfo = FLD.sizeof_AbsLineInfo,
+      $sizeof_TValue = FLD.sizeof_TValue, $sizeof_Upvaldesc = FLD.sizeof_Upvaldesc;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_query = cptr.lit("?");

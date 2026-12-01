@@ -22,13 +22,13 @@ import { luaF_newLclosure, luaF_newproto } from './lfunc.js';
 // struct field offsets used below, bound at module scope so V8 folds them
 // (values from ./nhfield.js, which is the whole table)
 const $GCObject_marked = FLD.GCObject_marked, $LClosure_marked = FLD.LClosure_marked,
-      $LClosure_nupvalues = FLD.LClosure_nupvalues, $LClosure_p = FLD.LClosure_p,
-      $LoadState_Z = FLD.LoadState_Z, $LoadState_fixed = FLD.LoadState_fixed,
-      $LoadState_h = FLD.LoadState_h, $LoadState_name = FLD.LoadState_name,
-      $LoadState_nstr = FLD.LoadState_nstr, $LoadState_offset = FLD.LoadState_offset,
-      $LocVar_endpc = FLD.LocVar_endpc, $LocVar_startpc = FLD.LocVar_startpc,
-      $Proto_abslineinfo = FLD.Proto_abslineinfo, $Proto_code = FLD.Proto_code,
-      $Proto_flag = FLD.Proto_flag, $Proto_k = FLD.Proto_k,
+      $LClosure_nupvalues = FLD.LClosure_nupvalues,
+      $LClosure_p = FLD.LClosure_p, $LoadState_Z = FLD.LoadState_Z,
+      $LoadState_fixed = FLD.LoadState_fixed, $LoadState_h = FLD.LoadState_h,
+      $LoadState_name = FLD.LoadState_name, $LoadState_nstr = FLD.LoadState_nstr,
+      $LoadState_offset = FLD.LoadState_offset, $LocVar_endpc = FLD.LocVar_endpc,
+      $LocVar_startpc = FLD.LocVar_startpc, $Proto_abslineinfo = FLD.Proto_abslineinfo,
+      $Proto_code = FLD.Proto_code, $Proto_flag = FLD.Proto_flag, $Proto_k = FLD.Proto_k,
       $Proto_lastlinedefined = FLD.Proto_lastlinedefined,
       $Proto_linedefined = FLD.Proto_linedefined, $Proto_lineinfo = FLD.Proto_lineinfo,
       $Proto_locvars = FLD.Proto_locvars, $Proto_marked = FLD.Proto_marked,
@@ -41,7 +41,8 @@ const $GCObject_marked = FLD.GCObject_marked, $LClosure_marked = FLD.LClosure_ma
       $TString_contents = FLD.TString_contents, $TString_marked = FLD.TString_marked,
       $TString_tt = FLD.TString_tt, $TValue_tt_ = FLD.TValue_tt_,
       $Upvaldesc_idx = FLD.Upvaldesc_idx, $Upvaldesc_instack = FLD.Upvaldesc_instack,
-      $Upvaldesc_kind = FLD.Upvaldesc_kind, $ZIO_p = FLD.ZIO_p, $sizeof_LocVar = FLD.sizeof_LocVar,
+      $Upvaldesc_kind = FLD.Upvaldesc_kind, $ZIO_p = FLD.ZIO_p,
+      $sizeof_LocVar = FLD.sizeof_LocVar,
       $sizeof_TValue = FLD.sizeof_TValue, $sizeof_Upvaldesc = FLD.sizeof_Upvaldesc;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
@@ -62,9 +63,9 @@ const __s_format_mismatch = cptr.lit("format mismatch");
 const __s_x19_x93_cr_nl_x1a_nl = cptr.lit("\x19\x93\r\n\x1a\n");
 const __s_corrupted_chunk = cptr.lit("corrupted chunk");
 const __s_int = cptr.lit("int");
-const __s_instruction = cptr.lit("instruction");
-const __s_lua_integer = cptr.lit("Lua integer");
-const __s_lua_number = cptr.lit("Lua number");
+const __s_instruction__2 = cptr.lit("instruction");
+const __s_lua_integer__2 = cptr.lit("Lua integer");
+const __s_lua_number__2 = cptr.lit("Lua number");
 const __s_binary_string = cptr.lit("binary string");
 
 /** C ref: lundump.c:34 — struct undefined {  } (memory model v0.5) */
@@ -634,23 +635,23 @@ function* checkHeader(S) {
     ;
     {
         let i__2 = cptr.box(0, "u32");
-        (yield* checknumsize(S, 4, __s_instruction));
+        (yield* checknumsize(S, 4, __s_instruction__2));
         (yield* loadBlock(S, i__2, 4n));
-        (yield* checknumformat(S, i__2.v == 305419896, __s_instruction));
+        (yield* checknumformat(S, i__2.v == 305419896, __s_instruction__2));
     }
     ;
     {
         let i__3 = cptr.box(0n, "i64");
-        (yield* checknumsize(S, 8, __s_lua_integer));
+        (yield* checknumsize(S, 8, __s_lua_integer__2));
         (yield* loadBlock(S, i__3, 8n));
-        (yield* checknumformat(S, i__3.v == -22136n, __s_lua_integer));
+        (yield* checknumformat(S, i__3.v == -22136n, __s_lua_integer__2));
     }
     ;
     {
         let i__4 = cptr.box(0, "f64");
-        (yield* checknumsize(S, 8, __s_lua_number));
+        (yield* checknumsize(S, 8, __s_lua_number__2));
         (yield* loadBlock(S, i__4, 8n));
-        (yield* checknumformat(S, i__4.v == (((-370.5))), __s_lua_number));
+        (yield* checknumformat(S, i__4.v == (((-370.5))), __s_lua_number__2));
     }
     ;
 }

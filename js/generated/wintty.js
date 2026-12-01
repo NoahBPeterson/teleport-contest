@@ -12,10 +12,11 @@ import { CO, LI, ul_hack, wizard } from './nhprop.js';
 import {
     backsp, cl_end, cl_eos, cmov, graph_off, graph_on, home, nocmov,
     nomux_capture_write_input_boundary, nomux_putch, nomux_raw_emit, nomux_reset_raw_mode,
-    standoutbeg, standoutend, tc_lcl_data, term_attr_fixup, term_clear_screen, term_curs_set,
-    term_end_attr, term_end_color, term_end_extracolor, term_end_raw_bold, term_shutdown,
-    term_start_attr, term_start_bgcolor, term_start_color, term_start_extracolor,
-    term_start_raw_bold, term_startup, tty_delay_output, tty_nhbell, tty_number_pad, xputs
+    standoutbeg, standoutend,
+    tc_lcl_data, term_attr_fixup, term_clear_screen, term_curs_set, term_end_attr, term_end_color,
+    term_end_extracolor, term_end_raw_bold, term_shutdown, term_start_attr, term_start_bgcolor,
+    term_start_color, term_start_extracolor, term_start_raw_bold, term_startup, tty_delay_output,
+    tty_nhbell, tty_number_pad, xputs
 } from './termcap.js';
 import {
     addtopl, more, remember_topl, show_topl, tty_doprev_message, tty_getmsghistory,
@@ -121,7 +122,8 @@ const $DisplayDesc_attrs = FLD.DisplayDesc_attrs, $DisplayDesc_color = FLD.Displ
       $instance_globals_t_tc_gbl_data = FLD.instance_globals_t_tc_gbl_data,
       $instance_globals_t_toplines = FLD.instance_globals_t_toplines,
       $menu_item_count = FLD.menu_item_count, $sinfo_done_hup = FLD.sinfo_done_hup,
-      $sinfo_early_options = FLD.sinfo_early_options, $sinfo_getting_char = FLD.sinfo_getting_char,
+      $sinfo_early_options = FLD.sinfo_early_options,
+      $sinfo_getting_char = FLD.sinfo_getting_char,
       $sinfo_in_role_selection = FLD.sinfo_in_role_selection,
       $sinfo_resize_pending = FLD.sinfo_resize_pending,
       $sizeof_color_and_attr = FLD.sizeof_color_and_attr,

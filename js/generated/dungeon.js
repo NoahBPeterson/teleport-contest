@@ -16,8 +16,8 @@ import {
 } from './nhprop.js';
 import { debugcore } from './files.js';
 import {
-    WIN_MAP, cg, emptystr, flags, gf, gu, iflags, svb, svd, sve, svi, svl, svm, svn, svq, svr, svs,
-    svt, svu, u, vowels
+    WIN_MAP, cg, emptystr, flags, gf, gu, iflags, svb, svd, sve, svi, svl, svm, svn, svq, svr,
+    svs, svt, svu, u, vowels
 } from './decl.js';
 import {
     sfi_branch, sfi_char, sfi_d_level, sfi_dgn_topology, sfi_dungeon, sfi_int, sfi_int16, sfi_linfo,
@@ -76,11 +76,12 @@ const $NHFILE_mode = FLD.NHFILE_mode, $Race_mnum = FLD.Race_mnum,
       $cemetery_bonesknown = FLD.cemetery_bonesknown, $cemetery_frpx = FLD.cemetery_frpx,
       $cemetery_frpy = FLD.cemetery_frpy, $cemetery_how = FLD.cemetery_how,
       $cemetery_who = FLD.cemetery_who, $const_globals_zeroany = FLD.const_globals_zeroany,
-      $couple_rand = FLD.couple_rand, $d_level_dlevel = FLD.d_level_dlevel,
-      $dest_area_hx = FLD.dest_area_hx, $dest_area_hy = FLD.dest_area_hy,
-      $dest_area_ly = FLD.dest_area_ly, $dest_area_nhx = FLD.dest_area_nhx,
-      $dest_area_nhy = FLD.dest_area_nhy, $dest_area_nlx = FLD.dest_area_nlx,
-      $dest_area_nly = FLD.dest_area_nly, $dgn_topology_d_air_level = FLD.dgn_topology_d_air_level,
+      $couple_rand = FLD.couple_rand,
+      $d_level_dlevel = FLD.d_level_dlevel, $dest_area_hx = FLD.dest_area_hx,
+      $dest_area_hy = FLD.dest_area_hy, $dest_area_ly = FLD.dest_area_ly,
+      $dest_area_nhx = FLD.dest_area_nhx, $dest_area_nhy = FLD.dest_area_nhy,
+      $dest_area_nlx = FLD.dest_area_nlx, $dest_area_nly = FLD.dest_area_nly,
+      $dgn_topology_d_air_level = FLD.dgn_topology_d_air_level,
       $dgn_topology_d_asmodeus_level = FLD.dgn_topology_d_asmodeus_level,
       $dgn_topology_d_astral_level = FLD.dgn_topology_d_astral_level,
       $dgn_topology_d_baalzebub_level = FLD.dgn_topology_d_baalzebub_level,
@@ -244,7 +245,7 @@ const __s_mapseen_count = cptr.lit("mapseen_count");
 const __s_level_information_count_larger_d_than = cptr.lit("level information count larger (%d) than allocated size");
 const __s_couldn_t_resolve_dungeon_number_for = cptr.lit("Couldn't resolve dungeon number for name \"%s\".");
 const __s_find_level_substr = cptr.lit("find_level_substr");
-const __s_s_s = cptr.lit("%s-%s");
+const __s_s_s__4 = cptr.lit("%s-%s");
 const __s_find_branch_can_t_find_s = cptr.lit("find_branch: can't find %s");
 const __s_the = cptr.lit("The ");
 const __s_parent_dnum_couldn_t_resolve_branch = cptr.lit("parent_dnum: couldn't resolve branch.");
@@ -333,7 +334,7 @@ const __s_dname_too_long_for_dungeon_d = cptr.lit("dname too long for dungeon %d
 const __s_proto_too_long_for_dungeon_d = cptr.lit("proto too long for dungeon %d");
 const __s_themerms_too_long_for_dungeon_d = cptr.lit("themerms too long for dungeon %d");
 const __s_x_dash = cptr.lit("x-");
-const __s_s_s__2 = cptr.lit("%s%s");
+const __s_s_s = cptr.lit("%s%s");
 const __s_the_quest = cptr.lit("The Quest");
 const __s_sokoban = cptr.lit("Sokoban");
 const __s_the_gnomish_mines = cptr.lit("The Gnomish Mines");
@@ -467,7 +468,7 @@ const __s_play_s_to_open_or_close_drawbridge = cptr.lit(" (play %s to open or cl
 const __s_pct_s_colon = cptr.lit("%s:");
 const __s_s_levels_d_up_to_d = cptr.lit("%s: levels %d up to %d");
 const __s_s_levels_d_to_d = cptr.lit("%s: levels %d to %d");
-const __s_s_s__3 = cptr.lit("%s%s:");
+const __s_s_s__2 = cptr.lit("%s%s:");
 const __s_sp3 = cptr.lit("   ");
 const __s_slevel_d = cptr.lit("%sLevel %d:");
 const __s_sp_lbrack_pct_s_rbrack = cptr.lit(" [%s]");
@@ -490,7 +491,7 @@ const __s_grave = cptr.lit("grave");
 const __s_tree = cptr.lit("tree");
 const __s_dot = cptr.lit(".");
 const __s_soracle_of_delphi = cptr.lit("%sOracle of Delphi.");
-const __s_s_s__4 = cptr.lit("%s%s.");
+const __s_s_s__3 = cptr.lit("%s%s.");
 const __s_solved = cptr.lit("Solved");
 const __s_unsolved = cptr.lit("Unsolved");
 const __s_sa_very_big_room = cptr.lit("%sA very big room.");
@@ -800,7 +801,7 @@ export function find_level_substr(s) {
             322,
             cptr.decay(qbuf),
             128n,
-            __s_s_s,
+            __s_s_s__4,
             cptr.ldPtro(gu, $instance_globals_u_urole + $Role_filecode),
             s
         );
@@ -2115,7 +2116,7 @@ function fixup_level_locations() {
                  */
                 void cptr.sprintf(
                     cptr.add(x, $s_level_proto),
-                    __s_s_s__2,
+                    __s_s_s,
                     cptr.ldPtro(gu, $instance_globals_u_urole + $Role_filecode),
                     cptr.add(cptr.ldPtr(lev_map), 1)
                 );
@@ -5682,7 +5683,7 @@ function print_mapseen(win, mptr, final, how, printdun) {
             )))))
         void cptr.sprintf(
             cptr.decay(buf),
-            __s_s_s__3,
+            __s_s_s__2,
             (final != -1) ? __s_sp3 : __s_empty,
             endgamelevelname(cptr.decay(tmpbuf), i)
         );
@@ -5780,7 +5781,7 @@ function print_mapseen(win, mptr, final, how, printdun) {
             else
                 void cptr.sprintf(
                     eos(cptr.decay(buf)),
-                    __s_s_s__2,
+                    __s_s_s,
                     (i++ > 0 ? __s_comma_sp : __s_sp6),
                     an(shop_string(cptr.ldBits(
                         cptr.add(mptr, $mapseen_feat + $mapseen_feat_shoptype),
@@ -6021,7 +6022,7 @@ function print_mapseen(win, mptr, final, how, printdun) {
     } else if ((cptr.ldI16((cptr.add(mptr, $mapseen_lev))) == sokoban_dnum())) {
         void cptr.sprintf(
             cptr.decay(buf),
-            __s_s_s__4,
+            __s_s_s__3,
             __s_sp6,
             soko_solved(mptr) ? __s_solved : __s_unsolved
         );
@@ -6121,7 +6122,7 @@ function print_mapseen(win, mptr, final, how, printdun) {
             if (cptr.ld1so(bp, $cemetery_bonesknown) || wizard() || final > 0)
                 ++kncnt;
         if (kncnt) {
-            void cptr.sprintf(cptr.decay(buf), __s_s_s__2, __s_sp6, __s_final_resting_place_for);
+            void cptr.sprintf(cptr.decay(buf), __s_s_s, __s_sp6, __s_final_resting_place_for);
             add_menu_str(win, cptr.decay(buf));
             if (died_here) {
                 /* disclosure occurs before bones creation, so listing dead

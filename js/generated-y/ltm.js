@@ -26,7 +26,8 @@ import { luaV_tointegerns } from './lvm.js';
 // (values from ./nhfield.js, which is the whole table)
 const $CallInfo_callstatus = FLD.CallInfo_callstatus, $CallInfo_top = FLD.CallInfo_top,
       $CallInfo_u = FLD.CallInfo_u, $Proto_flag = FLD.Proto_flag,
-      $Proto_maxstacksize = FLD.Proto_maxstacksize, $Proto_numparams = FLD.Proto_numparams,
+      $Proto_maxstacksize = FLD.Proto_maxstacksize,
+      $Proto_numparams = FLD.Proto_numparams,
       $TString_contents = FLD.TString_contents, $TString_shrlen = FLD.TString_shrlen,
       $TString_tt = FLD.TString_tt, $TString_u = FLD.TString_u, $TValue_tt_ = FLD.TValue_tt_,
       $Table_flags = FLD.Table_flags, $Table_metatable = FLD.Table_metatable,

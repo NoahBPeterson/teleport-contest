@@ -16,10 +16,11 @@ import * as FLD from './nhfield.js';
 import {
     IS_FURNITURE, Is_box, Is_container, SURFACE_AT, SchroedingersBox, bimanual, canspotmon,
     cant_drown, completelyburns, eyecount, glyph_is_monster, glyph_is_warning, has_mcorpsenm,
-    has_mgivenname, has_omid, has_omonst, has_oname, is_cmap_door, is_corrodeable, is_crackable,
-    is_damageable, is_hole, is_magical_trap, is_metallic, is_mplayer, is_pick, is_pit,
-    is_poisonable, is_reviver, is_rider, is_vampshifter, is_weptool, is_whirly, ismnum, min,
-    nonliving, obj_is_generic, undestroyable_trap, unpolyable, vegetarian
+    has_mgivenname,
+    has_omid, has_omonst, has_oname, is_cmap_door, is_corrodeable, is_crackable, is_damageable,
+    is_hole, is_magical_trap, is_metallic, is_mplayer, is_pick, is_pit, is_poisonable, is_reviver,
+    is_rider, is_vampshifter, is_weptool, is_whirly, ismnum, min, nonliving, obj_is_generic,
+    undestroyable_trap, unpolyable, vegetarian
 } from './nhmacrofn.js';
 import {
     Acid_resistance, Antimagic, BInvis, Blind, Cold_resistance, Deaf, Disint_resistance,
@@ -51,14 +52,15 @@ import {
 } from './uhitm.js';
 import {
     can_be_hatched, check_gear_next_turn, copy_mextra, dead_species, dealloc_monst, healmon,
-    hideunder, killed, m_respond, maybe_unhide_at, mimic_hit_msg, minliquid, mlifesaver, mongone,
-    monkilled, newcham, normal_shape, replmon, restore_cham, seemimic, set_ustuck, shieldeff_mon,
-    unstuck, wake_nearto, wakeup, xkilled
+    hideunder, killed,
+    m_respond, maybe_unhide_at, mimic_hit_msg, minliquid, mlifesaver, mongone, monkilled, newcham,
+    normal_shape, replmon, restore_cham, seemimic, set_ustuck, shieldeff_mon, unstuck, wake_nearto,
+    wakeup, xkilled
 } from './mon.js';
 import {
     canseemon, docrt, glyph_at, glyph_otyp, glyph_pm, knowninvisible, map_invisible, newsym,
-    newsym_force, nul_glyphinfo, sensemon, shieldeff, tmp_at, unmap_invisible, unmap_object,
-    zapdir_to_glyph
+    newsym_force, nul_glyphinfo,
+    sensemon, shieldeff, tmp_at, unmap_invisible, unmap_object, zapdir_to_glyph
 } from './display.js';
 import {
     Norep, You, You_feel, You_hear, Your, impossible, livelog_printf, pline, pline_The, pline_dir,
@@ -72,7 +74,8 @@ import {
 import { mons } from './monst.js';
 import {
     Amonnam, Monnam, YMonnam, a_monnam, christen_monst, free_oname, hcolor, hliquid, mon_nam,
-    mon_pmname, noit_Monnam, noit_mon_nam, rndmonnam
+    mon_pmname,
+    noit_Monnam, noit_mon_nam, rndmonnam
 } from './do_name.js';
 import { expels, u_slow_down } from './mhitu.js';
 import { closed_door, dissolve_bars, monflee } from './monmove.js';
@@ -8033,23 +8036,23 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
                 Math.abs(type) % 10,
                 mon,
                 __s_ray
-            ))) { __pc = 14; continue; }
+            ))) { __pc = 41; continue; }
+            __pc = 42; continue;
+        }
+        case 41: {
+            ;
+            __pc = 43;
+            continue;
+        }
+        case 42: {
+            if (!forcemiss && zap_hit(find_mac(mon), spell_type)) { __pc = 14; continue; }
             __pc = 15; continue;
         }
         case 14: {
-            ;
-            __pc = 13;
-            continue;
-        }
-        case 15: {
-            if (!forcemiss && zap_hit(find_mac(mon), spell_type)) { __pc = 17; continue; }
+            if ((yield* mon_reflects(mon, null))) { __pc = 17; continue; }
             __pc = 18; continue;
         }
         case 17: {
-            if ((yield* mon_reflects(mon, null))) { __pc = 20; continue; }
-            __pc = 21; continue;
-        }
-        case 20: {
             if (((cptr.ld1uo(
                 cptr.ldPtro(
                     cptr.ldPtro(gv, $instance_globals_v_viz_array),
@@ -8067,17 +8070,17 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
             }
             dx.v = -dx.v | 0;
             dy.v = -dy.v | 0;
-            __pc = 19;
+            __pc = 16;
             continue;
         }
-        case 21: {
+        case 18: {
             mon_could_move = schar(cptr.ldBits(cptr.add(mon, $monst_mcanmove), 7, 1, 0));
             tmp = (yield* zhitm(mon, type, nd, otmp));
             if (is_rider(cptr.ldPtro(mon, $monst_data)) &&
-                    Math.abs(type) == 24) { __pc = 23; continue; }
-            __pc = 22; continue;
+                    Math.abs(type) == 24) { __pc = 20; continue; }
+            __pc = 19; continue;
         }
-        case 23: {
+        case 20: {
             if (canseemon(mon)) {
                 (yield* hit(flash_str(fltyp, 0), mon, __s_dot));
                 (yield* pline(__s_s_disintegrates, (yield* Monnam(mon))));
@@ -8093,15 +8096,15 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
             cptr.stI32o(mon, $monst_mhp, cptr.ldI32o(mon, $monst_mhpmax));
             { __pc = 3; continue; }
         }
-        case 22: {
+        case 19: {
             if (cptr.eq(
                 cptr.ldPtro(mon, $monst_data),
                 cptr.add(mons, NHC.PM_DEATH, $sizeof_permonst)
             ) &&
-                    damgtype == 4) { __pc = 25; continue; }
-            __pc = 24; continue;
+                    damgtype == 4) { __pc = 22; continue; }
+            __pc = 21; continue;
         }
-        case 25: {
+        case 22: {
             if (canseemon(mon)) {
                 (yield* hit(flash_str(fltyp, 0), mon, __s_dot));
                 (yield* pline(__s_s_absorbs_the_deadly_s, (yield* Monnam(mon)), type == 24 ? __s_blast : __s_ray));
@@ -8109,7 +8112,7 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
             }
             { __pc = 3; continue; }
         }
-        case 24: {
+        case 21: {
 
             if (tmp == 1000) {
                 (yield* disintegrate_mon(mon, type, flash_str(fltyp, 0)));
@@ -8148,45 +8151,45 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
                 if (damgtype != 3)
                     (yield* wakeup(mon, schar(((type >= 0) ? 1 : 0))));
             }
-            __pc = 19;
-            continue;
-        }
-        case 19: {
-            range = (range - 2) | 0;
-            __pc = 16;
-            continue;
-        }
-        case 18: {
-            if (saymiss || (canseemon(mon) && !disguised_as_non_mon(mon)))
-                (yield* miss(flash_str(fltyp, 0), mon));
             __pc = 16;
             continue;
         }
         case 16: {
+            range = (range - 2) | 0;
+            __pc = 13;
+            continue;
+        }
+        case 15: {
+            if (saymiss || (canseemon(mon) && !disguised_as_non_mon(mon)))
+                (yield* miss(flash_str(fltyp, 0), mon));
             __pc = 13;
             continue;
         }
         case 13: {
+            __pc = 43;
+            continue;
+        }
+        case 43: {
             __pc = 8;
             continue;
         }
         case 10: {
             if (((sx) == cptr.ldI16(u) && (sy) == cptr.ldI16o(u, $you_uy)) &&
-                    range >= 0) { __pc = 27; continue; }
-            __pc = 26; continue;
+                    range >= 0) { __pc = 24; continue; }
+            __pc = 23; continue;
         }
-        case 27: {
+        case 24: {
             nomul(0);
             if (cptr.ldPtro(u, $you_usteed) &&
                     !rn2(3) &&
-                    !(yield* mon_reflects(cptr.ldPtro(u, $you_usteed), null))) { __pc = 29; continue; }
-            __pc = 30; continue;
+                    !(yield* mon_reflects(cptr.ldPtro(u, $you_usteed), null))) { __pc = 26; continue; }
+            __pc = 27; continue;
         }
-        case 29: {
+        case 26: {
             mon = cptr.ldPtro(u, $you_usteed);
             { __pc = 1; continue; }
         }
-        case 30: {
+        case 27: {
             if (!forcemiss && zap_hit(cptr.ld1so(u, $you_uac), 0)) {
                 range = (range - 2) | 0;
                 (yield* pline_dir(xytodir(-dx.v | 0, -dy.v | 0), __s_s_hits_you, (yield* The(flash_str(fltyp, 0)))));
@@ -8211,18 +8214,18 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
             } else if (damgtype == 5) {
                 (yield* Your(__s_s_tingles, (yield* body_part(NHC.ARM))));
             }
-            __pc = 28;
+            __pc = 25;
             continue;
         }
-        case 28: {
+        case 25: {
             if (damgtype == 5)
                 void (yield* flashburn(BigInt(d((nd), 50)), 1));
             (yield* stop_occupation());
             nomul(0);
-            __pc = 26;
+            __pc = 23;
             continue;
         }
-        case 26: {
+        case 23: {
             __pc = 8;
             continue;
         }
@@ -8240,10 +8243,10 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
                 $instance_globals_saved_l_level + $rm_typ
             )) >=
                 NHC.POOL) ||
-                    (closed_door(sx, sy) && range >= 0)) { __pc = 32; continue; }
-            __pc = 31; continue;
+                    (closed_door(sx, sy) && range >= 0)) { __pc = 29; continue; }
+            __pc = 28; continue;
         }
-        case 32: {
+        case 29: {
             __pc = 2;
             continue;
         }
@@ -8287,10 +8290,10 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
                 ) &
                     NHM.IN_SIGHT) !=
                     0)) ||
-                    fireball) { __pc = 34; continue; }
-            __pc = 33; continue;
+                    fireball) { __pc = 31; continue; }
+            __pc = 30; continue;
         }
-        case 34: {
+        case 31: {
             if ((((cptr.ldI16o(
                 (cptr.add(
                     svd,
@@ -8308,44 +8311,44 @@ export function* dobuzz(type, nd, sx, sy, dx, dy, sayhit, saymiss, forcemiss) {
                             svd,
                             $instance_globals_saved_d_dungeon_topology + $dgn_topology_d_air_level
                         )
-                    )))) { __pc = 36; continue; }
-            __pc = 37; continue;
+                    )))) { __pc = 33; continue; }
+            __pc = 34; continue;
         }
-        case 36: {
+        case 33: {
             (yield* pline_The(__s_s_vanishes_into_the_aether, flash_str(fltyp, 0)));
             if (fireball)
                 type = 1;  /* skip pending fireball */
             { __pc = 3; continue; }
         }
-        case 37: {
-            if (fireball) { __pc = 39; continue; }
-            __pc = 40; continue;
+        case 34: {
+            if (fireball) { __pc = 36; continue; }
+            __pc = 37; continue;
         }
-        case 39: {
+        case 36: {
             sx = lsx;
             sy = lsy;
             { __pc = 3; continue; }
         }
-        case 40: {
+        case 37: {
             (yield* pline_The(__s_s_bounces, flash_str(fltyp, 0)));
-            __pc = 38;
-            continue;
-        }
-        case 38: {
             __pc = 35;
             continue;
         }
         case 35: {
-            __pc = 33;
+            __pc = 32;
             continue;
         }
-        case 33: {
+        case 32: {
+            __pc = 30;
+            continue;
+        }
+        case 30: {
             bounce_dir(sx, sy, dx, dy, bchance);
             (yield* tmp_at(-6, i16((yield* zapdir_to_glyph(dx.v, dy.v, hdmgtype)))));
-            __pc = 31;
+            __pc = 28;
             continue;
         }
-        case 31: {
+        case 28: {
             __pc = 4;
             continue;
         }

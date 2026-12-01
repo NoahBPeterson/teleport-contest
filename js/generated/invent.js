@@ -9,7 +9,8 @@ import * as NHC from './nhconst.js';
 import * as NHM from './nhmacro.js';
 import * as FLD from './nhfield.js';
 import {
-    Is_box, Is_candle, Is_container, Is_pudding, SURFACE_AT, ammo_and_launcher, greatest_erosion,
+    Is_box,
+    Is_candle, Is_container, Is_pudding, SURFACE_AT, ammo_and_launcher, greatest_erosion,
     has_omailcmd, has_omid, has_omonst, has_oname, is_ammo, is_gloves, is_missile, is_pit,
     is_plural, is_pole, is_reviver, is_wet_towel, obj_is_generic, pair_of, touch_petrifies
 } from './nhmacrofn.js';
@@ -32,8 +33,10 @@ import {
 } from './artifact.js';
 import {
     an, ansimpleoname, corpse_xname, cxname_singular, distant_name, doname, doname_with_cgender,
-    doname_with_price, doname_with_price_and_cgender, erosion_matters, killer_xname, makeplural,
-    maybereleaseobuf, not_fully_identified, safe_qbuf, simpleonames, vtense, xname, yname
+    doname_with_price,
+    doname_with_price_and_cgender,
+    erosion_matters, killer_xname, makeplural, maybereleaseobuf, not_fully_identified, safe_qbuf,
+    simpleonames, vtense, xname, yname
 } from './objnam.js';
 import { alloc, dupstr } from './alloc.js';
 import {
@@ -180,13 +183,13 @@ const $Loot_disco = FLD.Loot_disco, $Loot_inuse = FLD.Loot_inuse,
       $obj_owornmask = FLD.obj_owornmask, $obj_owt = FLD.obj_owt, $obj_ox = FLD.obj_ox,
       $obj_oy = FLD.obj_oy, $obj_pickup_prev = FLD.obj_pickup_prev, $obj_quan = FLD.obj_quan,
       $obj_rknown = FLD.obj_rknown, $obj_spe = FLD.obj_spe, $obj_timed = FLD.obj_timed,
-      $obj_tknown = FLD.obj_tknown, $obj_unpaid = FLD.obj_unpaid, $obj_usecount = FLD.obj_usecount,
-      $obj_v = FLD.obj_v, $obj_where = FLD.obj_where,
-      $objclass_oc_descr_idx = FLD.objclass_oc_descr_idx,
+      $obj_tknown = FLD.obj_tknown,
+      $obj_unpaid = FLD.obj_unpaid, $obj_usecount = FLD.obj_usecount, $obj_v = FLD.obj_v,
+      $obj_where = FLD.obj_where, $objclass_oc_descr_idx = FLD.objclass_oc_descr_idx,
       $objclass_oc_material = FLD.objclass_oc_material, $objclass_oc_merge = FLD.objclass_oc_merge,
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
-      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
-      $objclass_oc_uname = FLD.objclass_oc_uname,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $objclass_oc_uname = FLD.objclass_oc_uname,
       $objclass_oc_uses_known = FLD.objclass_oc_uses_known,
       $objdescr_oc_descr = FLD.objdescr_oc_descr, $oextra_omailcmd = FLD.oextra_omailcmd,
       $oextra_omid = FLD.oextra_omid, $oextra_omonst = FLD.oextra_omonst,
@@ -230,7 +233,8 @@ const $Loot_disco = FLD.Loot_disco, $Loot_inuse = FLD.Loot_inuse,
       $xprnctx_dot = FLD.xprnctx_dot, $you_twoweap = FLD.you_twoweap,
       $you_uconduct = FLD.you_uconduct, $you_uhandedness = FLD.you_uhandedness,
       $you_uhave = FLD.you_uhave, $you_uinwater = FLD.you_uinwater, $you_umonnum = FLD.you_umonnum,
-      $you_umonster = FLD.you_umonster, $you_uprops = FLD.you_uprops, $you_urooms = FLD.you_urooms,
+      $you_umonster = FLD.you_umonster, $you_uprops = FLD.you_uprops,
+      $you_urooms = FLD.you_urooms,
       $you_ushops = FLD.you_ushops, $you_ustuck = FLD.you_ustuck, $you_uswallow = FLD.you_uswallow,
       $you_uundetected = FLD.you_uundetected, $you_uy = FLD.you_uy, $you_uz = FLD.you_uz;
 

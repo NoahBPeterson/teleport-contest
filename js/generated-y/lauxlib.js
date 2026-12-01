@@ -16,11 +16,11 @@ import {
     lua_createtable, lua_error, lua_gc, lua_getallocf, lua_getfield, lua_getmetatable, lua_gettop,
     lua_isnumber, lua_isstring, lua_len, lua_load, lua_newuserdatauv, lua_next, lua_numbertocstring,
     lua_pushboolean, lua_pushcclosure, lua_pushexternalstring, lua_pushfstring, lua_pushinteger,
-    lua_pushlightuserdata, lua_pushlstring, lua_pushnil, lua_pushstring, lua_pushvalue,
-    lua_pushvfstring, lua_rawequal, lua_rawget, lua_rawgeti, lua_rawlen, lua_rawseti, lua_rotate,
-    lua_setfield, lua_setglobal, lua_setmetatable, lua_settop, lua_setwarnf, lua_toboolean,
-    lua_toclose, lua_tointegerx, lua_tolstring, lua_tonumberx, lua_topointer, lua_touserdata,
-    lua_type, lua_typename, lua_version
+    lua_pushlightuserdata,
+    lua_pushlstring, lua_pushnil, lua_pushstring, lua_pushvalue, lua_pushvfstring, lua_rawequal,
+    lua_rawget, lua_rawgeti, lua_rawlen, lua_rawseti, lua_rotate, lua_setfield, lua_setglobal,
+    lua_setmetatable, lua_settop, lua_setwarnf, lua_toboolean, lua_toclose, lua_tointegerx,
+    lua_tolstring, lua_tonumberx, lua_topointer, lua_touserdata, lua_type, lua_typename, lua_version
 } from './lapi.js';
 import { lua_getinfo, lua_getstack } from './ldebug.js';
 import { d } from './rnd.js';

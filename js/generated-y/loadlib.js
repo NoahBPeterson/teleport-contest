@@ -12,13 +12,14 @@ import * as FLD from './nhfield.js';
 import {
     lua_callk, lua_copy, lua_createtable, lua_getfield, lua_isstring, lua_pushboolean,
     lua_pushcclosure, lua_pushexternalstring, lua_pushfstring, lua_pushlightuserdata,
-    lua_pushlstring, lua_pushnil, lua_pushstring, lua_pushvalue, lua_rawgeti, lua_rawseti,
-    lua_rotate, lua_setfield, lua_settop, lua_toboolean, lua_tolstring, lua_touserdata, lua_type
+    lua_pushlstring, lua_pushnil,
+    lua_pushstring, lua_pushvalue, lua_rawgeti, lua_rawseti, lua_rotate, lua_setfield,
+    lua_settop, lua_toboolean, lua_tolstring, lua_touserdata, lua_type
 } from './lapi.js';
 import {
     luaL_addgsub, luaL_addlstring, luaL_addstring, luaL_addvalue, luaL_buffinit, luaL_checklstring,
-    luaL_checkversion_, luaL_error, luaL_getsubtable, luaL_gsub, luaL_loadfilex, luaL_optlstring,
-    luaL_prepbuffsize, luaL_pushresult, luaL_ref, luaL_setfuncs
+    luaL_checkversion_, luaL_error, luaL_getsubtable, luaL_gsub, luaL_loadfilex,
+    luaL_optlstring, luaL_prepbuffsize, luaL_pushresult, luaL_ref, luaL_setfuncs
 } from './lauxlib.js';
 
 // struct field offsets used below, bound at module scope so V8 folds them

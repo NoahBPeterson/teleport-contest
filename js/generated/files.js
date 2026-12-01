@@ -9,8 +9,8 @@ import * as NHC from './nhconst.js';
 import * as NHM from './nhmacro.js';
 import * as FLD from './nhfield.js';
 import {
-    create_nhwindow, destroy_nhwindow, discover, display_nhwindow, putmsghistory, putstr, raw_print,
-    wait_synch, wizard
+    create_nhwindow, destroy_nhwindow, discover, display_nhwindow,
+    putmsghistory, putstr, raw_print, wait_synch, wizard
 } from './nhprop.js';
 import { You_feel, impossible, pline, raw_printf } from './pline.js';
 import { alloc } from './alloc.js';
@@ -20,8 +20,8 @@ import {
     strip_newline, strncmpi
 } from './hacklib.js';
 import {
-    flags, gb, gc, gd, gh, gi, gl, gn, gs, gu, gw, hands_obj, iflags, program_state, svc, svd, svl,
-    svm, svn, svp, u, ubirthday
+    flags, gb, gc, gd, gh, gi, gl, gn, gs, gu, gw, hands_obj, iflags, program_state,
+    svc, svd, svl, svm, svn, svp, u, ubirthday
 } from './decl.js';
 import { sethanguphandler } from './unixmain.js';
 import { In_quest, Is_special, maxledgerno } from './dungeon.js';
@@ -110,7 +110,8 @@ const $Align_filecode = FLD.Align_filecode, $Gender_filecode = FLD.Gender_fileco
       $window_procs_win_putmsghistory = FLD.window_procs_win_putmsghistory,
       $window_procs_win_putstr = FLD.window_procs_win_putstr,
       $window_procs_win_raw_print = FLD.window_procs_win_raw_print,
-      $window_procs_win_wait_synch = FLD.window_procs_win_wait_synch, $you_ualign = FLD.you_ualign;
+      $window_procs_win_wait_synch = FLD.window_procs_win_wait_synch,
+      $you_ualign = FLD.you_ualign;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_c_02x = cptr.lit("%c%02X");

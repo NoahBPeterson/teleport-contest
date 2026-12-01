@@ -18,8 +18,9 @@ import {
     is_vampshifter, webmaker
 } from './nhmacrofn.js';
 import {
-    Jumping, ParanoidConfirm, Punished, Ugender, Upolyd, clear_nhwindow, create_nhwindow,
-    destroy_nhwindow, discover, display_nhwindow, end_menu, exit_nhwindows, get_ext_cmd, mark_synch,
+    Jumping,
+    ParanoidConfirm, Punished, Ugender, Upolyd, clear_nhwindow, create_nhwindow, destroy_nhwindow,
+    discover, display_nhwindow, end_menu, exit_nhwindows, get_ext_cmd, mark_synch,
     nh_doprev_message, nh_poskey, nhbell, nhgetch, putmsghistory, putstr, start_menu, tutorial_dnum,
     wait_synch, wizard
 } from './nhprop.js';
@@ -234,15 +235,17 @@ const $Cmd_bind_cmd = FLD.Cmd_bind_cmd, $Cmd_bind_next = FLD.Cmd_bind_next,
       $nhcoord_y = FLD.nhcoord_y, $nhrect_hx = FLD.nhrect_hx, $nhrect_hy = FLD.nhrect_hy,
       $nhrect_ly = FLD.nhrect_ly, $obj_invlet = FLD.obj_invlet, $obj_oclass = FLD.obj_oclass,
       $obj_otyp = FLD.obj_otyp, $obj_v = FLD.obj_v, $objclass_oc_spare1 = FLD.objclass_oc_spare1,
-      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
-      $permonst_mlet = FLD.permonst_mlet, $permonst_msound = FLD.permonst_msound,
-      $prop_intrinsic = FLD.prop_intrinsic, $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ,
+      $permonst_mflags1 = FLD.permonst_mflags1,
+      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_mlet = FLD.permonst_mlet,
+      $permonst_msound = FLD.permonst_msound, $prop_intrinsic = FLD.prop_intrinsic,
+      $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ,
       $sinfo_done_hup = FLD.sinfo_done_hup, $sinfo_exiting = FLD.sinfo_exiting,
       $sinfo_in_moveloop = FLD.sinfo_in_moveloop, $sinfo_input_state = FLD.sinfo_input_state,
       $sinfo_something_worth_saving = FLD.sinfo_something_worth_saving,
       $sizeof_ext_func_tab = FLD.sizeof_ext_func_tab, $sizeof_menu_item = FLD.sizeof_menu_item,
       $sizeof_nhrect = FLD.sizeof_nhrect, $sizeof_objclass = FLD.sizeof_objclass,
-      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
+      $sizeof_permonst = FLD.sizeof_permonst,
+      $sizeof_prop = FLD.sizeof_prop,
       $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
       $sizeof_symdef = FLD.sizeof_symdef,
       $sound_procs_sound_exit_nhsound = FLD.sound_procs_sound_exit_nhsound,
@@ -271,7 +274,8 @@ const $Cmd_bind_cmd = FLD.Cmd_bind_cmd, $Cmd_bind_next = FLD.Cmd_bind_next,
       $you_mfemale = FLD.you_mfemale, $you_tx = FLD.you_tx, $you_ty = FLD.you_ty,
       $you_uburied = FLD.you_uburied, $you_uhave = FLD.you_uhave, $you_umonnum = FLD.you_umonnum,
       $you_umonster = FLD.you_umonster, $you_uprops = FLD.you_uprops, $you_urooms = FLD.you_urooms,
-      $you_usteed = FLD.you_usteed, $you_ustuck = FLD.you_ustuck, $you_uswallow = FLD.you_uswallow,
+      $you_usteed = FLD.you_usteed,
+      $you_ustuck = FLD.you_ustuck, $you_uswallow = FLD.you_uswallow,
       $you_uswldtim = FLD.you_uswldtim, $you_uundetected = FLD.you_uundetected,
       $you_uy = FLD.you_uy, $you_uz = FLD.you_uz;
 
@@ -296,7 +300,7 @@ const __s_switch_to_showing_all_alphabetically = cptr.lit("Switch to showing all
 const __s_extinct = cptr.lit("extinct");
 const __s_been_genocided_or_become_extinct = cptr.lit(" been genocided or become extinct");
 const __s_been_genocided = cptr.lit(" been genocided");
-const __s_s_s_s = cptr.lit(" %s\t%s\t%s");
+const __s_s_s_s__6 = cptr.lit(" %s\t%s\t%s");
 const __s_14s_4s_s = cptr.lit(" %-14s %4s %s");
 const __s_no_matches = cptr.lit("no matches");
 const __s_extended_command_list_search_phrase = cptr.lit("Extended command list search phrase");
@@ -305,7 +309,7 @@ const __s_extended_commands = cptr.lit("Extended commands");
 const __s_debugging_extended_commands = cptr.lit("Debugging Extended Commands");
 const __s_exceeded_d_extended_commands_in = cptr.lit("Exceeded %d extended commands in doextcmd() menu; 'extmenu' disabled.");
 const __s_ds = cptr.lit("%%-%ds");
-const __s_s_s_s__2 = cptr.lit("%s%s [%s]");
+const __s_s_s_s = cptr.lit("%s%s [%s]");
 const __s_or = cptr.lit("or ");
 const __s_s_s_or_s = cptr.lit("%s%s or %s");
 const __s_or__2 = cptr.lit(" or ");
@@ -374,7 +378,7 @@ const __s_full_map_without_monsters_objects_and = cptr.lit("full map without mon
 const __s_internal_levl_typ_codes_in_base_36 = cptr.lit("internal levl[][].typ codes in base-36");
 const __s_legend_of_base_36_levl_typ_codes = cptr.lit("legend of base-36 levl[][].typ codes");
 const __s_view_which = cptr.lit("View which?");
-const __s_s_s_s__3 = cptr.lit("%s %s %s.");
+const __s_s_s_s__2 = cptr.lit("%s %s %s.");
 const __s_are_in = cptr.lit("are in");
 const __s_remember_this_as = cptr.lit("remember this as");
 const __s_remember_that_as = cptr.lit("remember that as");
@@ -851,7 +855,7 @@ const __s_orient_yourself_that_direction = cptr.lit("orient yourself that direct
 const __s_sp13_pct_s_sp3 = cptr.lit("             %s   ");
 const __s_sp13_bar_sp3 = cptr.lit("             |   ");
 const __s_s_c_s = cptr.lit("          %s- %c -%s");
-const __s_s_s_s__4 = cptr.lit("          %s  %s  %s");
+const __s_s_s_s__3 = cptr.lit("          %s  %s  %s");
 const __s_sp11_bslash_sp_bar_sp_slash_sp = cptr.lit("           \\ | / ");
 const __s_sp11_slash_sp_bar_sp_bslash_sp = cptr.lit("           / | \\ ");
 const __s_do_that = cptr.lit("do that");
@@ -945,7 +949,7 @@ const __s_query_truncated = cptr.lit("Query truncated: ");
 const __s_dot3 = cptr.lit("...");
 const __s_pct_s_sp = cptr.lit("%s ");
 const __s_yn_function = cptr.lit("yn_function");
-const __s_s_s_s__5 = cptr.lit("%s [%s] (%s)");
+const __s_s_s_s__4 = cptr.lit("%s [%s] (%s)");
 const __s_yn_debug = cptr.lit("yn debug");
 const __s_yn_function_returned_s_using_s_instead = cptr.lit("yn_function() returned '%s'; using '%s' instead");
 const __s_yes_no_quit = cptr.lit("[yes|no|quit]");
@@ -954,7 +958,7 @@ const __s_yes_n_q_n = cptr.lit("[yes|n|q] (n)");
 const __s_yes_n_n = cptr.lit("[yes|n] (n)");
 const __s_dot3_query = cptr.lit("...?");
 const __s_paranoid_ynq = cptr.lit("paranoid_ynq");
-const __s_s_s_s__6 = cptr.lit("%s%s %s");
+const __s_s_s_s__5 = cptr.lit("%s%s %s");
 const __s_yes__2 = cptr.lit("yes");
 const __s_yes_or_no = cptr.lit("\"Yes\" or \"No\": ");
 const __s_no__2 = cptr.lit("no");
@@ -1588,7 +1592,7 @@ export function* doextlist() {
                 if (cptr.ld1so(iflags, $instance_flags_menu_tab_sep)) {
                     void cptr.sprintf(
                         cptr.decay(buf),
-                        __s_s_s_s,
+                        __s_s_s_s__6,
                         cptr.ldPtro(efp, $ext_func_tab_ef_txt),
                         (yield* doc_extcmd_flagstr(menuwin, efp)),
                         cmd_desc
@@ -1794,7 +1798,7 @@ export function* extcmd_via_menu() {
             if (!acount || one_per_line) {
                 void cptr.sprintf(
                     cptr.decay(prompt),
-                    __s_s_s_s__2,
+                    __s_s_s_s,
                     wastoolong ? __s_or : __s_empty,
                     cptr.ldPtro(cptr.ldPtro(choices, i, 8), $ext_func_tab_ef_txt),
                     cptr.ldPtro(cptr.ldPtro(choices, i, 8), $ext_func_tab_ef_desc)
@@ -2448,7 +2452,7 @@ function* lookaround_known_room(x, y) {
         let u_in = schar(selection_getpoint(x, y, sel));
 
         (yield* You(
-            __s_s_s_s__3,
+            __s_s_s_s__2,
             ((x) == cptr.ldI16(u) && (y) == cptr.ldI16o(u, $you_uy)) &&
                 u_in &&
                 u_can_see_whole_selection(sel)
@@ -6734,7 +6738,7 @@ function* show_direction_keys(win, centerchar, nodiag) {
     } else {
         void cptr.sprintf(
             cptr.decay(buf),
-            __s_s_s_s__4,
+            __s_s_s_s__3,
             visctrl(cmd_from_func(do_move_northwest)),
             visctrl(cmd_from_func(do_move_north)),
             visctrl(cmd_from_func(do_move_northeast))
@@ -6752,7 +6756,7 @@ function* show_direction_keys(win, centerchar, nodiag) {
         (yield* Y.icall(putstr()(win, 0, __s_sp11_slash_sp_bar_sp_bslash_sp)));
         void cptr.sprintf(
             cptr.decay(buf),
-            __s_s_s_s__4,
+            __s_s_s_s__3,
             visctrl(cmd_from_func(do_move_southwest)),
             visctrl(cmd_from_func(do_move_south)),
             visctrl(cmd_from_func(do_move_southeast))
@@ -8444,7 +8448,7 @@ export function* yn_function(query, resp, def, addcmdq) {
                 5648,
                 cptr.decay(dbg_buf),
                 256n,
-                __s_s_s_s__5,
+                __s_s_s_s__4,
                 query,
                 resp ? resp : __s_empty,
                 def ? visctrl(def) : __s_empty
@@ -8516,7 +8520,7 @@ export function* paranoid_ynq(be_paranoid, prompt, accept_q) {
                 5702,
                 cptr.decay(qbuf),
                 128n,
-                __s_s_s_s__6,
+                __s_s_s_s__5,
                 promptprefix,
                 cptr.decay(pbuf),
                 responsetype
@@ -8604,7 +8608,8 @@ function dummyfunction() {
 let __c2js_rs = null;
 export function __captureState(S) {
     __c2js_rs = [
-        S(timed_occ_fn), S(readchar_queue), S(unavailcmd), S(cmdnotavail), S(ext_handled),
+        S(timed_occ_fn), S(readchar_queue), S(unavailcmd), S(cmdnotavail),
+        S(ext_handled),
         S(__static_doc_extcmd_flagstr_Abuf), S(__static_doextlist_headings),
         S(__static_makemap_prepost_Unachieve), S(levltyp), S(extcmdlist), S(move_funcs),
         S(misc_keys), S(extcmdlist_length), S(__static_extcmds_match_retmatchlist),

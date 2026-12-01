@@ -547,10 +547,11 @@ const $Race_adj = FLD.Race_adj, $Race_allow = FLD.Race_allow, $Race_attrmax = FL
       $sizeof_instance_globals_w = FLD.sizeof_instance_globals_w,
       $sizeof_instance_globals_y = FLD.sizeof_instance_globals_y,
       $sizeof_instance_globals_z = FLD.sizeof_instance_globals_z,
-      $sizeof_levelstatus = FLD.sizeof_levelstatus, $sizeof_mkroom = FLD.sizeof_mkroom,
-      $sizeof_obj = FLD.sizeof_obj, $sizeof_sinfo = FLD.sizeof_sinfo,
-      $sizeof_u_realtime = FLD.sizeof_u_realtime, $sizeof_val_list = FLD.sizeof_val_list,
-      $sizeof_you = FLD.sizeof_you, $val_list_size = FLD.val_list_size,
+      $sizeof_levelstatus = FLD.sizeof_levelstatus,
+      $sizeof_mkroom = FLD.sizeof_mkroom, $sizeof_obj = FLD.sizeof_obj,
+      $sizeof_sinfo = FLD.sizeof_sinfo, $sizeof_u_realtime = FLD.sizeof_u_realtime,
+      $sizeof_val_list = FLD.sizeof_val_list, $sizeof_you = FLD.sizeof_you,
+      $val_list_size = FLD.val_list_size,
       $win_settings_map_frame_color = FLD.win_settings_map_frame_color;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
@@ -2410,11 +2411,11 @@ export function __captureState(S) {
         S(init_svi), S(init_svk), S(init_svl), S(init_svm), S(init_svn), S(init_svo), S(init_svp),
         S(init_svq), S(init_svr), S(init_svs), S(init_svt), S(init_svu), S(init_svx), S(init_svw),
         S(init_svy), S(init_program_state), S(init_level_status), S(ga), S(gb), S(gc), S(gd), S(ge),
-        S(gf), S(gg), S(gh), S(gi), S(gj), S(gk), S(gl), S(gm), S(gn), S(go), S(gp), S(gq), S(gr),
-        S(gs), S(gt), S(gu), S(gv), S(gw), S(gx), S(gy), S(gz), S(svb), S(svc), S(svd), S(sve),
-        S(svh), S(svi), S(svk), S(svl), S(svm), S(svn), S(svo), S(svp), S(svq), S(svr), S(svs),
-        S(svt), S(svu), S(svw), S(svx), S(svy), S(program_state), S(level_status), S(cg),
-        S(hands_obj)
+        S(gf), S(gg), S(gh),
+        S(gi), S(gj), S(gk), S(gl), S(gm), S(gn), S(go), S(gp), S(gq), S(gr), S(gs), S(gt), S(gu),
+        S(gv), S(gw), S(gx), S(gy), S(gz), S(svb), S(svc), S(svd), S(sve), S(svh), S(svi), S(svk),
+        S(svl), S(svm), S(svn), S(svo), S(svp), S(svq), S(svr), S(svs), S(svt), S(svu), S(svw),
+        S(svx), S(svy), S(program_state), S(level_status), S(cg), S(hands_obj)
     ];
 }
 export function __resetState(P) {

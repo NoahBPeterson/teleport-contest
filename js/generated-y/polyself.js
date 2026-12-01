@@ -1735,25 +1735,25 @@ export function* polyself(psflags) {
 
             if (forcecontrol && low_control && (draconian || monsterpoly || isvamp || iswere))
                 forcecontrol = 0;
-            if (monsterpoly && isvamp) { __pc = 6; continue; }
-            __pc = 5; continue;
+            if (monsterpoly && isvamp) { __pc = 7; continue; }
+            __pc = 6; continue;
         }
-        case 6: {
+        case 7: {
             { __pc = 4; continue; }
         }
-        case 5: {
-            if (controllable_poly || forcecontrol) { __pc = 8; continue; }
-            __pc = 9; continue;
+        case 6: {
+            if (controllable_poly || forcecontrol) { __pc = 9; continue; }
+            __pc = 10; continue;
         }
-        case 8: {
+        case 9: {
             cptr.st1o(cptr.decay(buf), 0, 0, 1);
             tryct = 5;
-            __pc = 11; continue;
-        }
-        case 11: {
             __pc = 12; continue;
         }
         case 12: {
+            __pc = 13; continue;
+        }
+        case 13: {
             mntmp.v = NHC.NON_PM;
             (yield* getlin(__s_become_what_kind_of_monster_type_the, cptr.decay(buf)));
             void (yield* mungspaces(cptr.decay(buf)));
@@ -1766,21 +1766,21 @@ export function* polyself(psflags) {
                 void cptr.strcpy(cptr.decay(buf), __s_star);  /* resort to random */
             }
             if (!strcmp(cptr.decay(buf), __s_star) ||
-                    !strcmp(cptr.decay(buf), __s_random)) { __pc = 14; continue; }
-            __pc = 13; continue;
+                    !strcmp(cptr.decay(buf), __s_random)) { __pc = 15; continue; }
+            __pc = 14; continue;
         }
-        case 14: {
+        case 15: {
             /* explicitly requesting random result */
             tryct = 0;  /* will skip thats_enough_tries */
-            { __pc = 11; continue; }
+            { __pc = 12; continue; }
         }
-        case 13: {
+        case 14: {
             class$ = 0;
             mntmp.v = (yield* name_to_mon(cptr.decay(buf), gvariant));
-            if (mntmp.v < NHC.LOW_PM) { __pc = 16; continue; }
-            __pc = 17; continue;
+            if (mntmp.v < NHC.LOW_PM) { __pc = 17; continue; }
+            __pc = 18; continue;
         }
-        case 16: {
+        case 17: {
             __pc = 1;
             continue;
         }
@@ -1790,10 +1790,10 @@ export function* polyself(psflags) {
                 mntmp.v = (draconian && class$ == NHC.S_DRAGON)
                         ? armor_to_dragon(cptr.ldI16o(uarm.v, $obj_otyp))
                         : mkclass_poly(class$);
-            __pc = 15;
+            __pc = 16;
             continue;
         }
-        case 17: {
+        case 18: {
 
             /* placeholder monsters are for corpses and all flagged
                M2_NOPOLY but they are reasonable polymorph targets;
@@ -1818,47 +1818,47 @@ export function* polyself(psflags) {
                    handling; PM_HUMAN is a placeholder without a suitable
                    substitute so gets handled differently below */
             }
-            __pc = 15;
+            __pc = 16;
             continue;
         }
-        case 15: {
-            if (mntmp.v < NHC.LOW_PM) { __pc = 19; continue; }
-            __pc = 20; continue;
+        case 16: {
+            if (mntmp.v < NHC.LOW_PM) { __pc = 20; continue; }
+            __pc = 21; continue;
         }
-        case 19: {
+        case 20: {
             if (!class$)
                 (yield* pline(__s_i_ve_never_heard_of_such_monsters));
             else
                 (yield* You_cant(__s_polymorph_into_any_of_those));
-            __pc = 18;
+            __pc = 19;
             continue;
         }
-        case 20: {
+        case 21: {
             if (wizard() &&
                     Upolyd() &&
                     (mntmp.v == cptr.ldI32o(u, $you_umonster) ||
                         (cptr.ldI32o(u, $you_umonster) == NHC.PM_CLERIC &&
                             mntmp.v == NHC.PM_ALIGNED_CLERIC &&
-                            !(yield* strstri(cptr.decay(buf), __s_aligned))))) { __pc = 22; continue; }
-            __pc = 23; continue;
+                            !(yield* strstri(cptr.decay(buf), __s_aligned))))) { __pc = 23; continue; }
+            __pc = 24; continue;
         }
-        case 22: {
+        case 23: {
             /* in wizard mode, picking own role while poly'd reverts to
                normal without newman()'s chance of level or sex change */
             (yield* rehumanize());
             return;
         }
-        case 23: {
+        case 24: {
             if (iswere &&
                     (were_beastie(mntmp.v) == cptr.ldI32o(u, $you_ulycn) ||
                         mntmp.v == counter_were(cptr.ldI32o(u, $you_ulycn)) ||
-                        (Upolyd() && mntmp.v == NHC.PM_HUMAN))) { __pc = 25; continue; }
-            __pc = 26; continue;
-        }
-        case 25: {
-            { __pc = 3; continue; }
+                        (Upolyd() && mntmp.v == NHC.PM_HUMAN))) { __pc = 26; continue; }
+            __pc = 27; continue;
         }
         case 26: {
+            { __pc = 3; continue; }
+        }
+        case 27: {
             if (!((cptr.ldU64o((cptr.add(mons, mntmp.v, $sizeof_permonst)), $permonst_mflags2) &
                 1n) ==
                 0n) &&
@@ -1879,29 +1879,29 @@ export function* polyself(psflags) {
                             cptr.ldI16o(
                                 gu,
                                 $instance_globals_u_urole + $Role_mnum
-                            ))) { __pc = 28; continue; }
-            __pc = 29; continue;
-        }
-        case 28: {
-            if (class$) { __pc = 31; continue; }
+                            ))) { __pc = 29; continue; }
             __pc = 30; continue;
         }
-        case 31: {
-            if (rn2(3) || --tryct > 0) { __pc = 33; continue; }
-            __pc = 32; continue;
-        }
-        case 33: {
-            { __pc = 1; continue; }
+        case 29: {
+            if (class$) { __pc = 32; continue; }
+            __pc = 31; continue;
         }
         case 32: {
+            if (rn2(3) || --tryct > 0) { __pc = 34; continue; }
+            __pc = 33; continue;
+        }
+        case 34: {
+            { __pc = 1; continue; }
+        }
+        case 33: {
             /* no retries left; put one back on counter
                so that end of loop decrement will yield
                0 and trigger thats_enough_tries message */
             ++tryct;
-            __pc = 30;
+            __pc = 31;
             continue;
         }
-        case 30: {
+        case 31: {
             pm_name = pmname(
                 cptr.add(mons, mntmp.v, $sizeof_permonst),
                 cptr.ld1so(flags, $flag_female) ? NHC.FEMALE : NHC.MALE
@@ -1915,30 +1915,30 @@ export function* polyself(psflags) {
                     524288n) != 0n))
                 pm_name = (yield* an(pm_name));
             (yield* You_cant(__s_polymorph_into_s, pm_name));
-            __pc = 27;
+            __pc = 28;
             continue;
         }
-        case 29: {
-            { __pc = 10; continue; }
+        case 30: {
+            { __pc = 11; continue; }
         }
-        case 27: {
-            __pc = 24;
+        case 28: {
+            __pc = 25;
             continue;
         }
-        case 24: {
-            __pc = 21;
+        case 25: {
+            __pc = 22;
             continue;
         }
-        case 21: {
-            __pc = 18;
+        case 22: {
+            __pc = 19;
             continue;
         }
-        case 18: {
-            if (--tryct > 0) { __pc = 12; continue; }
-            __pc = 10;
+        case 19: {
+            if (--tryct > 0) { __pc = 13; continue; }
+            __pc = 11;
             continue;
         }
-        case 10: {
+        case 11: {
 
             if (!tryct)
                 (yield* pline(
@@ -1951,36 +1951,36 @@ export function* polyself(psflags) {
                             armor_to_dragon(cptr.ldI16o(
                                 uarm.v,
                                 $obj_otyp
-                            )))) { __pc = 35; continue; }
-            __pc = 34; continue;
+                            )))) { __pc = 36; continue; }
+            __pc = 35; continue;
         }
-        case 35: {
+        case 36: {
             { __pc = 2; continue; }
         }
-        case 34: {
+        case 35: {
             if (isvamp &&
                     (tryct <= 0 ||
                         mntmp.v == NHC.PM_WOLF ||
                         mntmp.v == NHC.PM_FOG_CLOUD ||
-                        is_bat(cptr.add(mons, mntmp.v, $sizeof_permonst)))) { __pc = 37; continue; }
-            __pc = 36; continue;
+                        is_bat(cptr.add(mons, mntmp.v, $sizeof_permonst)))) { __pc = 38; continue; }
+            __pc = 37; continue;
         }
-        case 37: {
+        case 38: {
             { __pc = 4; continue; }
         }
-        case 36: {
-            __pc = 7;
+        case 37: {
+            __pc = 8;
             continue;
         }
-        case 9: {
-            if (draconian || iswere || isvamp) { __pc = 39; continue; }
-            __pc = 38; continue;
+        case 10: {
+            if (draconian || iswere || isvamp) { __pc = 40; continue; }
+            __pc = 39; continue;
         }
-        case 39: {
-            if (draconian) { __pc = 41; continue; }
-            __pc = 42; continue;
+        case 40: {
+            if (draconian) { __pc = 42; continue; }
+            __pc = 43; continue;
         }
-        case 41: {
+        case 42: {
             __pc = 2;
             continue;
         }
@@ -2033,14 +2033,14 @@ export function* polyself(psflags) {
                     (yield* maybe_adjust_light(uskin.v, arm_light));
                 (yield* update_inventory());
             }
-            __pc = 40;
+            __pc = 41;
             continue;
         }
-        case 42: {
-            if (iswere) { __pc = 44; continue; }
-            __pc = 45; continue;
+        case 43: {
+            if (iswere) { __pc = 45; continue; }
+            __pc = 46; continue;
         }
-        case 44: {
+        case 45: {
             __pc = 3;
             continue;
         }
@@ -2049,14 +2049,14 @@ export function* polyself(psflags) {
                 mntmp.v = NHC.PM_HUMAN;  /* Illegal; force newman() */
             else
                 mntmp.v = cptr.ldI32o(u, $you_ulycn);
-            __pc = 43;
+            __pc = 44;
             continue;
         }
-        case 45: {
-            if (isvamp) { __pc = 47; continue; }
-            __pc = 46; continue;
+        case 46: {
+            if (isvamp) { __pc = 48; continue; }
+            __pc = 47; continue;
         }
-        case 47: {
+        case 48: {
             __pc = 4;
             continue;
         }
@@ -2088,18 +2088,18 @@ export function* polyself(psflags) {
                 if ((yield* yn_function(cptr.decay(buf), cptr.decay(ynchars), 110, 1)) != 121)
                     return;
             }
-            __pc = 46;
+            __pc = 47;
             continue;
         }
-        case 46: {
-            __pc = 43;
+        case 47: {
+            __pc = 44;
             continue;
         }
-        case 43: {
-            __pc = 40;
+        case 44: {
+            __pc = 41;
             continue;
         }
-        case 40: {
+        case 41: {
             /* if polymon fails, "you feel" message has been given
                so don't follow up with another polymon or newman;
                sex_change_ok left disabled here */
@@ -2109,11 +2109,11 @@ export function* polyself(psflags) {
                 void (yield* polymon(mntmp.v));
             return;
         }
-        case 38: {
-            __pc = 7;
+        case 39: {
+            __pc = 8;
             continue;
         }
-        case 7: {
+        case 8: {
 
             if (mntmp.v < NHC.LOW_PM) {
                 tryct = 200;
@@ -4529,14 +4529,15 @@ export function udeadinside() {
 let __c2js_rs = null;
 export function __captureState(S) {
     __c2js_rs = [
-        S(uasmon_generation), S(no_longer_petrify_resistant), S(__static_polymon_use_thec),
-        S(__static_polymon_monsterc), S(__static_mbodypart_humanoid_parts),
-        S(__static_mbodypart_jelly_parts), S(__static_mbodypart_animal_parts),
-        S(__static_mbodypart_bird_parts), S(__static_mbodypart_horse_parts),
-        S(__static_mbodypart_sphere_parts), S(__static_mbodypart_fungus_parts),
-        S(__static_mbodypart_vortex_parts), S(__static_mbodypart_snake_parts),
-        S(__static_mbodypart_worm_parts), S(__static_mbodypart_spider_parts),
-        S(__static_mbodypart_fish_parts), S(__static_mbodypart_not_claws)
+        S(uasmon_generation),
+        S(no_longer_petrify_resistant), S(__static_polymon_use_thec), S(__static_polymon_monsterc),
+        S(__static_mbodypart_humanoid_parts), S(__static_mbodypart_jelly_parts),
+        S(__static_mbodypart_animal_parts), S(__static_mbodypart_bird_parts),
+        S(__static_mbodypart_horse_parts), S(__static_mbodypart_sphere_parts),
+        S(__static_mbodypart_fungus_parts), S(__static_mbodypart_vortex_parts),
+        S(__static_mbodypart_snake_parts), S(__static_mbodypart_worm_parts),
+        S(__static_mbodypart_spider_parts), S(__static_mbodypart_fish_parts),
+        S(__static_mbodypart_not_claws)
     ];
 }
 export function __resetState(P) {

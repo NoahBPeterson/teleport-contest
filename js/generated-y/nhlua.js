@@ -404,7 +404,7 @@ const __s_nhl_loadlua_error_opening_s = cptr.lit("nhl_loadlua: Error opening %s"
 const __s_s_line_too_long = cptr.lit("(%s) line too long");
 const __s_lual_loadbuffer_error_loading_s_s = cptr.lit("luaL_loadbuffer: Error loading %s: %s");
 const __s_sthis_d_expected_d = cptr.lit("%sthis=%d != expected=%d");
-const __s_sandbox_doesn_t_know_this_lua_version = cptr.lit("sandbox doesn't know this Lua version: ");
+const __s_sandbox_doesn_t_know_this_lua_version__2 = cptr.lit("sandbox doesn't know this Lua version: ");
 const __s_sthis_d_but_expected_d_to_d = cptr.lit("%sthis=%d, but expected %d to %d");
 const __s_nhl_init = cptr.lit("nhl_init");
 const __s_nh = cptr.lit("nh");
@@ -475,7 +475,7 @@ const __s_randomseed = cptr.lit("randomseed");
 const __s_utf8 = cptr.lit("utf8");
 const __s_error_object_is_not_a_string = cptr.lit("error object is not a string");
 const __s_unprotected_error_in_call_to_lua_api_s = cptr.lit("unprotected error in call to Lua API (%s)\n");
-const __s_lua__2 = cptr.lit("[lua]");
+const __s_lua__3 = cptr.lit("[lua]");
 const __s_null_lua_newstate = cptr.lit("NULL lua_newstate");
 const __s_steps_and_perpcall_both_non_zero = cptr.lit("steps and perpcall both non-zero");
 
@@ -3811,11 +3811,11 @@ export function* nhl_loadlua(L, fname) {
 export function* nhl_init(sbi) {
     if (0) {
         if (1)
-            (yield* panic(__s_sthis_d_expected_d, __s_sandbox_doesn_t_know_this_lua_version, 505, 505));
+            (yield* panic(__s_sthis_d_expected_d, __s_sandbox_doesn_t_know_this_lua_version__2, 505, 505));
         else
             (yield* panic(
                 __s_sthis_d_but_expected_d_to_d,
-                __s_sandbox_doesn_t_know_this_lua_version,
+                __s_sandbox_doesn_t_know_this_lua_version__2,
                 505,
                 505,
                 505
@@ -4309,7 +4309,7 @@ function* nhl_warn(userdata, msg_fragment, to_be_continued) {
         );
     }
     if (!to_be_continued) {
-        (yield* paniclog(__s_lua__2, cptr.add(gl, $instance_globals_l_lua_warnbuf)));
+        (yield* paniclog(__s_lua__3, cptr.add(gl, $instance_globals_l_lua_warnbuf)));
         cptr.st1o2(gl, 0, 1, $instance_globals_l_lua_warnbuf, 0);
     }
 }
@@ -4427,9 +4427,10 @@ export function __captureState(S) {
         S(__static_nhl_rnglog_set_lua_caller_rnglog_src2buf),
         S(__static_nhl_rnglog_set_lua_caller_rnglog_parentbuf),
         S(__static_get_table_boolean_boolstr), S(__static_get_table_boolean_boolstr2i),
-        S(nhl_functions), S(nhl_consts), S(__static_nhl_meta_u_index_ustruct), S(nhl_u_functions),
-        S(ct_base_base), S(ct_base_error), S(ct_base_meta), S(ct_base_iffy), S(ct_base_unsafe),
-        S(ct_debug_debug), S(ct_debug_safe), S(ct_os_time), S(ct_os_files)
+        S(nhl_functions), S(nhl_consts),
+        S(__static_nhl_meta_u_index_ustruct), S(nhl_u_functions), S(ct_base_base), S(ct_base_error),
+        S(ct_base_meta), S(ct_base_iffy), S(ct_base_unsafe), S(ct_debug_debug), S(ct_debug_safe),
+        S(ct_os_time), S(ct_os_files)
     ];
 }
 export function __resetState(P) {

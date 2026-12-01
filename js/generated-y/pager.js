@@ -23,8 +23,9 @@ import {
 import {
     Blind, Detect_monsters, EDetect_monsters, EHalluc_resistance, Hallucination, Infravision, Invis,
     Invisible, Levitation, Punished, U_AP_TYPE, Ugender, Unblind_telepat, Upolyd, clear_nhwindow,
-    create_nhwindow, destroy_nhwindow, display_file, display_nhwindow, end_menu, putmixed, putstr,
-    sokoban_dnum, start_menu, wizard
+    create_nhwindow,
+    destroy_nhwindow, display_file, display_nhwindow, end_menu, putmixed, putstr, sokoban_dnum,
+    start_menu, wizard
 } from './nhprop.js';
 import {
     WIN_MESSAGE, c_common_strings, cg, flags, gd, gf, gi, go, gs, gu, gv, gw, gy, iflags,

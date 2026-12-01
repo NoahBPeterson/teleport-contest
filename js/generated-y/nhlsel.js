@@ -23,9 +23,10 @@ import {
 import {
     selection_clear, selection_do_ellipse, selection_do_gradient, selection_do_grow,
     selection_do_line, selection_do_randline, selection_dupmap, selection_filter_mapchar,
-    selection_filter_percent, selection_floodfill, selection_free, selection_from_mkroom,
-    selection_getbounds, selection_getpoint, selection_new, selection_not, selection_recalc_bounds,
-    selection_rndcoord, selection_setpoint, selection_size_description
+    selection_filter_percent,
+    selection_floodfill, selection_free, selection_from_mkroom, selection_getbounds,
+    selection_getpoint, selection_new, selection_not, selection_recalc_bounds, selection_rndcoord,
+    selection_setpoint, selection_size_description
 } from './selvar.js';
 import {
     lua_createtable, lua_gc, lua_getfield, lua_gettop, lua_newuserdatauv, lua_pushinteger,

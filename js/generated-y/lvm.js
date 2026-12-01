@@ -13,12 +13,14 @@ import * as NHC from './nhconst.js';
 import * as FLD from './nhfield.js';
 import { luaO_str2num, luaO_tostring } from './lobject.js';
 import {
-    luaG_errnnil, luaG_forerror, luaG_runerror, luaG_tracecall, luaG_traceexec, luaG_typeerror
+    luaG_errnnil,
+    luaG_forerror, luaG_runerror, luaG_tracecall, luaG_traceexec, luaG_typeerror
 } from './ldebug.js';
 import {
     luaT_adjustvarargs, luaT_callTM, luaT_callTMres, luaT_callorderTM, luaT_callorderiTM,
     luaT_gettm, luaT_gettmbyobj, luaT_getvararg, luaT_getvarargs, luaT_trybinTM, luaT_trybinassocTM,
-    luaT_trybiniTM, luaT_tryconcatTM
+    luaT_trybiniTM,
+    luaT_tryconcatTM
 } from './ltm.js';
 import {
     luaH_finishset, luaH_get, luaH_getint, luaH_getn, luaH_getshortstr, luaH_new, luaH_pset,
@@ -34,18 +36,19 @@ import { luaD_call, luaD_hookcall, luaD_poscall, luaD_precall, luaD_pretailcall 
 
 // struct field offsets used below, bound at module scope so V8 folds them
 // (values from ./nhfield.js, which is the whole table)
-const $CallInfo_callstatus = FLD.CallInfo_callstatus, $CallInfo_previous = FLD.CallInfo_previous,
-      $CallInfo_top = FLD.CallInfo_top, $CallInfo_u = FLD.CallInfo_u,
-      $CallInfo_u2 = FLD.CallInfo_u2, $GCObject_marked = FLD.GCObject_marked,
-      $LClosure_marked = FLD.LClosure_marked, $LClosure_p = FLD.LClosure_p,
-      $LClosure_upvals = FLD.LClosure_upvals, $Proto_k = FLD.Proto_k, $Proto_p = FLD.Proto_p,
-      $Proto_sizeupvalues = FLD.Proto_sizeupvalues, $Proto_upvalues = FLD.Proto_upvalues,
-      $TString_contents = FLD.TString_contents, $TString_shrlen = FLD.TString_shrlen,
-      $TString_tt = FLD.TString_tt, $TString_u = FLD.TString_u, $TValue_tt_ = FLD.TValue_tt_,
+const $CallInfo_callstatus = FLD.CallInfo_callstatus,
+      $CallInfo_previous = FLD.CallInfo_previous, $CallInfo_top = FLD.CallInfo_top,
+      $CallInfo_u = FLD.CallInfo_u, $CallInfo_u2 = FLD.CallInfo_u2,
+      $GCObject_marked = FLD.GCObject_marked, $LClosure_marked = FLD.LClosure_marked,
+      $LClosure_p = FLD.LClosure_p, $LClosure_upvals = FLD.LClosure_upvals, $Proto_k = FLD.Proto_k,
+      $Proto_p = FLD.Proto_p, $Proto_sizeupvalues = FLD.Proto_sizeupvalues,
+      $Proto_upvalues = FLD.Proto_upvalues, $TString_contents = FLD.TString_contents,
+      $TString_shrlen = FLD.TString_shrlen, $TString_tt = FLD.TString_tt,
+      $TString_u = FLD.TString_u, $TValue_tt_ = FLD.TValue_tt_,
       $Table_array = FLD.Table_array, $Table_asize = FLD.Table_asize,
-      $Table_flags = FLD.Table_flags, $Table_metatable = FLD.Table_metatable,
-      $Udata_metatable = FLD.Udata_metatable, $UpVal_marked = FLD.UpVal_marked,
-      $UpVal_v = FLD.UpVal_v, $Upvaldesc_idx = FLD.Upvaldesc_idx,
+      $Table_flags = FLD.Table_flags,
+      $Table_metatable = FLD.Table_metatable, $Udata_metatable = FLD.Udata_metatable,
+      $UpVal_marked = FLD.UpVal_marked, $UpVal_v = FLD.UpVal_v, $Upvaldesc_idx = FLD.Upvaldesc_idx,
       $Upvaldesc_instack = FLD.Upvaldesc_instack, $global_State_GCdebt = FLD.global_State_GCdebt,
       $global_State_tmname = FLD.global_State_tmname, $lua_State_ci = FLD.lua_State_ci,
       $lua_State_hookmask = FLD.lua_State_hookmask, $lua_State_l_G = FLD.lua_State_l_G,
@@ -1915,9 +1918,9 @@ export function* luaV_execute(L, ci) {
         "L_OP_CLOSURE": 85,
         "L_OP_VARARG": 86,
         "L_OP_GETVARG": 87,
-        "L_OP_ERRNNIL": 88,
-        "L_OP_VARARGPREP": 89,
-        "L_OP_EXTRAARG": 90
+        "L_OP_ERRNNIL": 104,
+        "L_OP_VARARGPREP": 105,
+        "L_OP_EXTRAARG": 88
     };
     let __pc = 0;
     __dispatch: while (true) {
@@ -1938,12 +1941,12 @@ export function* luaV_execute(L, ci) {
             if ((__builtin_expect(BigInt(((trap) != 0)), 0n)))
                 trap = (yield* luaG_tracecall(L));
             base = cptr.add(cptr.ldPtr(ci), 1, 16);
-            __pc = 92; continue;
+            __pc = 90; continue;
         }
-        case 92: {
-            __pc = 93; continue;
+        case 90: {
+            __pc = 91; continue;
         }
-        case 93: {
+        case 91: {
             if ((__builtin_expect(BigInt(((trap) != 0)), 0n))) {
                 trap = (yield* luaG_traceexec(L, pc));
                 (base = cptr.add(cptr.ldPtr(ci), 1, 16));
@@ -6436,19 +6439,19 @@ export function* luaV_execute(L, ci) {
                 cptr.stPtro(L, $lua_State_top, cptr.add(ra, b__7, 16));  /* top signals number of arguments */
             /* else previous instruction set top */
             (cptr.stPtro(ci, $CallInfo_u, pc));  /* in case of errors */
-            if (cptr.eq((newci = (yield* luaD_precall(L, ra, nresults))), (null))) { __pc = 96; continue; }
-            __pc = 97; continue;
+            if (cptr.eq((newci = (yield* luaD_precall(L, ra, nresults))), (null))) { __pc = 94; continue; }
+            __pc = 95; continue;
         }
-        case 96: {
+        case 94: {
             (trap = cptr.ldI32o(ci, $CallInfo_u + 8));  /* C call; nothing else to be done */
-            __pc = 95;
+            __pc = 93;
             continue;
         }
-        case 97: {
+        case 95: {
             ci = newci;
             { __pc = 1; continue; }
         }
-        case 95: {
+        case 93: {
             if ((__builtin_expect(BigInt(((trap) != 0)), 0n))) {
                 trap = (yield* luaG_traceexec(L, pc));
                 (base = cptr.add(cptr.ldPtr(ci), 1, 16));
@@ -6499,19 +6502,19 @@ export function* luaV_execute(L, ci) {
                 (void 0);  /* no pending tbc variables */
                 (void 0);
             }
-            if ((n = (yield* luaD_pretailcall(L, ci, ra, b__8, delta))) < 0) { __pc = 99; continue; }
-            __pc = 100; continue;
+            if ((n = (yield* luaD_pretailcall(L, ci, ra, b__8, delta))) < 0) { __pc = 97; continue; }
+            __pc = 98; continue;
         }
-        case 99: {
+        case 97: {
             { __pc = 1; continue; }
         }
-        case 100: {
+        case 98: {
             cptr.stPtr(ci, cptr.sub(cptr.ldPtr(ci), delta, 16));  /* restore 'func' (if vararg) */
             (yield* luaD_poscall(L, ci, n));  /* finish caller */
             (trap = cptr.ldI32o(ci, $CallInfo_u + 8));  /* 'luaD_poscall' can change hooks */
             { __pc = 76; continue; }
         }
-        case 98: {
+        case 96: {
             __pc = 73;
             continue;
         }
@@ -6651,17 +6654,17 @@ export function* luaV_execute(L, ci) {
         }
         case 76 /* ret: */: {
             if ((cptr.ldI32o(ci, $CallInfo_callstatus) >>> 0 & 65536) >>>
-                    0) { __pc = 102; continue; }
-            __pc = 103; continue;
+                    0) { __pc = 100; continue; }
+            __pc = 101; continue;
         }
-        case 102: {
+        case 100: {
             return;  /* end this frame */
         }
-        case 103: {
+        case 101: {
             ci = cptr.ldPtro(ci, $CallInfo_previous);
             { __pc = 2; continue; }
         }
-        case 101: {
+        case 99: {
             __pc = 77;
             continue;
         }
@@ -7164,10 +7167,10 @@ export function* luaV_execute(L, ci) {
             }
             ;
             ;
-            __pc = 88;
+            __pc = 104;
             continue;
         }
-        case 88 /* L_OP_ERRNNIL: */: {
+        case 104 /* L_OP_ERRNNIL: */: {
             ra__9 = (((cptr.add(
                 base,
                 (((((((i) >>> 7) & (((~(((~0 >>> 0) << 8) >>> 0) >>> 0) << 0) >>> 0)) >>> 0)) | 0)),
@@ -7206,10 +7209,10 @@ export function* luaV_execute(L, ci) {
             }
             ;
             ;
-            __pc = 89;
+            __pc = 105;
             continue;
         }
-        case 89 /* L_OP_VARARGPREP: */: {
+        case 105 /* L_OP_VARARGPREP: */: {
             (
                 (cptr.stPtro(ci, $CallInfo_u, pc)),
                 ((yield* luaT_adjustvarargs(L, ci, cptr.ldPtro(cl, $LClosure_p)))),
@@ -7236,10 +7239,10 @@ export function* luaV_execute(L, ci) {
             }
             ;
             ;
-            __pc = 90;
+            __pc = 88;
             continue;
         }
-        case 90 /* L_OP_EXTRAARG: */: {
+        case 88 /* L_OP_EXTRAARG: */: {
             (void 0);
             if ((__builtin_expect(BigInt(((trap) != 0)), 0n))) {
                 trap = (yield* luaG_traceexec(L, pc));
@@ -7257,14 +7260,14 @@ export function* luaV_execute(L, ci) {
             }
             ;
             ;
-            __pc = 94;
-            continue;
-        }
-        case 94: {
             __pc = 92;
             continue;
         }
-        case 91: {
+        case 92: {
+            __pc = 90;
+            continue;
+        }
+        case 89: {
             __pc = -1;
             continue;
         }

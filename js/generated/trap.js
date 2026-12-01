@@ -51,7 +51,8 @@ import {
 } from './objnam.js';
 import {
     canseemon, curs_on_u, feel_newsym, glyph_otyp, glyph_pm, map_invisible, map_trap, newsym,
-    sensemon, shieldeff, tmp_at, under_water
+    sensemon, shieldeff, tmp_at,
+    under_water
 } from './display.js';
 import {
     destroy_drawbridge, find_drawbridge, is_drawbridge_wall, is_ice, is_lava, is_pool,
@@ -59,7 +60,8 @@ import {
 } from './dbridge.js';
 import {
     copynchars, dist2, distmin, eos, is_in_usignarr, lcase, nh_snprintf, ordin, s_suffix, sgn,
-    strncmpi, strsubst, upstart
+    strncmpi, strsubst,
+    upstart
 } from './hacklib.js';
 import {
     blank_novel, burn_floor_objects, destroy_items, destroy_strings, fracture_rock,
@@ -245,21 +247,21 @@ const $RoleName_f = FLD.RoleName_f, $Role_mnum = FLD.Role_mnum,
       $objclass_oc_big = FLD.objclass_oc_big, $objclass_oc_material = FLD.objclass_oc_material,
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
       $objclass_oc_oprop = FLD.objclass_oc_oprop, $objclass_oc_spare1 = FLD.objclass_oc_spare1,
-      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $oextra_omonst = FLD.oextra_omonst,
-      $permonst_cwt = FLD.permonst_cwt, $permonst_geno = FLD.permonst_geno,
-      $permonst_maligntyp = FLD.permonst_maligntyp, $permonst_mflags1 = FLD.permonst_mflags1,
-      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_mlet = FLD.permonst_mlet,
-      $permonst_mlevel = FLD.permonst_mlevel, $permonst_mmove = FLD.permonst_mmove,
-      $permonst_msize = FLD.permonst_msize, $permonst_msound = FLD.permonst_msound,
-      $permonst_pmidx = FLD.permonst_pmidx, $prop_blocked = FLD.prop_blocked,
-      $prop_intrinsic = FLD.prop_intrinsic, $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags,
-      $rm_typ = FLD.rm_typ, $sizeof_dungeon = FLD.sizeof_dungeon,
-      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
-      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
-      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_skills = FLD.sizeof_skills,
-      $sizeof_symdef = FLD.sizeof_symdef, $sizeof_vlaunchinfo = FLD.sizeof_vlaunchinfo,
-      $symdef_explanation = FLD.symdef_explanation, $trap_dst = FLD.trap_dst,
-      $trap_launch = FLD.trap_launch, $trap_madeby_u = FLD.trap_madeby_u,
+      $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
+      $oextra_omonst = FLD.oextra_omonst, $permonst_cwt = FLD.permonst_cwt,
+      $permonst_geno = FLD.permonst_geno, $permonst_maligntyp = FLD.permonst_maligntyp,
+      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
+      $permonst_mlet = FLD.permonst_mlet, $permonst_mlevel = FLD.permonst_mlevel,
+      $permonst_mmove = FLD.permonst_mmove, $permonst_msize = FLD.permonst_msize,
+      $permonst_msound = FLD.permonst_msound, $permonst_pmidx = FLD.permonst_pmidx,
+      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
+      $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags, $rm_typ = FLD.rm_typ,
+      $sizeof_dungeon = FLD.sizeof_dungeon, $sizeof_objclass = FLD.sizeof_objclass,
+      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
+      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
+      $sizeof_skills = FLD.sizeof_skills, $sizeof_symdef = FLD.sizeof_symdef,
+      $sizeof_vlaunchinfo = FLD.sizeof_vlaunchinfo, $symdef_explanation = FLD.symdef_explanation,
+      $trap_dst = FLD.trap_dst, $trap_launch = FLD.trap_launch, $trap_madeby_u = FLD.trap_madeby_u,
       $trap_once = FLD.trap_once, $trap_tseen = FLD.trap_tseen, $trap_ttyp = FLD.trap_ttyp,
       $trap_tx = FLD.trap_tx, $trap_ty = FLD.trap_ty, $trap_vl = FLD.trap_vl,
       $u_conduct_sokocheat = FLD.u_conduct_sokocheat, $u_event_invoked = FLD.u_event_invoked,

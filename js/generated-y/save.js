@@ -20,8 +20,9 @@ import {
 import { windowprocs } from './windows.js';
 import {
     WIN_MESSAGE, a11y, flags, gb, gf, gg, gh, gi, gl, gm, go, gs, gu, gy, iflags, program_state,
-    svc, svd, svh, svk, svl, svm, svn, svo, svp, svq, svr, svs, svu, svw, u, uball, ubirthday,
-    uchain, urealtime, ynchars
+    svc,
+    svd, svh, svk, svl, svm, svn, svo, svp, svq, svr, svs, svu, svw, u, uball, ubirthday, uchain,
+    urealtime, ynchars
 } from './decl.js';
 import { cmdbind_freeall, cmdq_clear, yn_function } from './cmd.js';
 import { nomul } from './hack.js';
@@ -163,10 +164,11 @@ const $Align_filecode = FLD.Align_filecode, $Gender_filecode = FLD.Gender_fileco
       $mextra_epri = FLD.mextra_epri, $mextra_eshk = FLD.mextra_eshk,
       $mextra_mcorpsenm = FLD.mextra_mcorpsenm, $monst_data = FLD.monst_data,
       $monst_ispriest = FLD.monst_ispriest, $monst_m_ap_type = FLD.monst_m_ap_type,
-      $monst_m_id = FLD.monst_m_id, $monst_mappearance = FLD.monst_mappearance,
+      $monst_m_id = FLD.monst_m_id,
+      $monst_mappearance = FLD.monst_mappearance,
       $monst_mextra = FLD.monst_mextra, $monst_mhp = FLD.monst_mhp,
-      $monst_minvent = FLD.monst_minvent, $monst_mnum = FLD.monst_mnum,
-      $monst_mtemplit = FLD.monst_mtemplit, $obj_cobj = FLD.obj_cobj,
+      $monst_minvent = FLD.monst_minvent,
+      $monst_mnum = FLD.monst_mnum, $monst_mtemplit = FLD.monst_mtemplit, $obj_cobj = FLD.obj_cobj,
       $obj_corpsenm = FLD.obj_corpsenm, $obj_lamplit = FLD.obj_lamplit, $obj_o_id = FLD.obj_o_id,
       $obj_oextra = FLD.obj_oextra, $obj_owornmask = FLD.obj_owornmask, $obj_timed = FLD.obj_timed,
       $obj_where = FLD.obj_where, $oextra_omailcmd = FLD.oextra_omailcmd,
@@ -175,7 +177,8 @@ const $Align_filecode = FLD.Align_filecode, $Gender_filecode = FLD.Gender_fileco
       $sinfo_done_hup = FLD.sinfo_done_hup, $sinfo_freeingdata = FLD.sinfo_freeingdata,
       $sinfo_in_checkpoint = FLD.sinfo_in_checkpoint,
       $sinfo_in_idlecheckpoint = FLD.sinfo_in_idlecheckpoint,
-      $sinfo_in_self_recover = FLD.sinfo_in_self_recover, $sinfo_restoring = FLD.sinfo_restoring,
+      $sinfo_in_self_recover = FLD.sinfo_in_self_recover,
+      $sinfo_restoring = FLD.sinfo_restoring,
       $sinfo_savefile_completed = FLD.sinfo_savefile_completed, $sinfo_saving = FLD.sinfo_saving,
       $sinfo_something_worth_saving = FLD.sinfo_something_worth_saving,
       $sizeof_Align = FLD.sizeof_Align, $sizeof_Gender = FLD.sizeof_Gender,
@@ -197,9 +200,10 @@ const $Align_filecode = FLD.Align_filecode, $Gender_filecode = FLD.Gender_fileco
       $window_procs_wincap2 = FLD.window_procs_wincap2, $you_ualign = FLD.you_ualign,
       $you_uburied = FLD.you_uburied, $you_uhp = FLD.you_uhp,
       $you_uinvulnerable = FLD.you_uinvulnerable, $you_uinwater = FLD.you_uinwater,
-      $you_uspare1 = FLD.you_uspare1, $you_usteed = FLD.you_usteed,
-      $you_usteed_mid = FLD.you_usteed_mid, $you_ustuck = FLD.you_ustuck,
-      $you_ustuck_mid = FLD.you_ustuck_mid, $you_uswallow = FLD.you_uswallow, $you_uz = FLD.you_uz;
+      $you_uspare1 = FLD.you_uspare1,
+      $you_usteed = FLD.you_usteed, $you_usteed_mid = FLD.you_usteed_mid,
+      $you_ustuck = FLD.you_ustuck, $you_ustuck_mid = FLD.you_ustuck_mid,
+      $you_uswallow = FLD.you_uswallow, $you_uz = FLD.you_uz;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_really_save = cptr.lit("Really save?");

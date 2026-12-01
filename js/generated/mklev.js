@@ -13,7 +13,8 @@ import { display_nhwindow, mines_dnum, nh_delay_output, tutorial_dnum, wizard } 
 import { isok } from './cmd.js';
 import {
     WIN_MESSAGE, flags, gc, gd, gi, gl, gm, gn, gs, gt, gu, gv, gx, gy, iflags, level_status,
-    level_status_init, nhcb_counts, nhcb_name, svd, svi, svl, svm, svn, svr, u, xdir, ydir
+    level_status_init, nhcb_counts,
+    nhcb_name, svd, svi, svl, svm, svn, svr, u, xdir, ydir
 } from './decl.js';
 import { You, impossible, pline, pline_The } from './pline.js';
 import { reseed_random, rn2, rn2_on_display_rng, rnd } from './rnd.js';
@@ -147,8 +148,8 @@ const $Role_filecode = FLD.Role_filecode, $branch_end1 = FLD.branch_end1,
       $levelflags_temperature = FLD.levelflags_temperature,
       $levelflags_wizard_bones = FLD.levelflags_wizard_bones,
       $levelstatus_ready = FLD.levelstatus_ready, $levelstatus_shkready = FLD.levelstatus_shkready,
-      $mkroom_doorct = FLD.mkroom_doorct, $mkroom_fdoor = FLD.mkroom_fdoor,
-      $mkroom_hx = FLD.mkroom_hx, $mkroom_hy = FLD.mkroom_hy,
+      $mkroom_doorct = FLD.mkroom_doorct,
+      $mkroom_fdoor = FLD.mkroom_fdoor, $mkroom_hx = FLD.mkroom_hx, $mkroom_hy = FLD.mkroom_hy,
       $mkroom_irregular = FLD.mkroom_irregular, $mkroom_ly = FLD.mkroom_ly,
       $mkroom_needfill = FLD.mkroom_needfill, $mkroom_needjoining = FLD.mkroom_needjoining,
       $mkroom_nsubrooms = FLD.mkroom_nsubrooms, $mkroom_orig_rtype = FLD.mkroom_orig_rtype,

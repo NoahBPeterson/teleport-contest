@@ -1839,17 +1839,18 @@ export function term_end_extracolor() {
 let __c2js_rs = null;
 export function __captureState(S) {
     __c2js_rs = [
-        S(tc_lcl_data), S(nh_VI), S(nh_VE), S(nh_Ic), S(UP), S(BC), S(PC), S(HO), S(CL), S(CE),
-        S(XD), S(SO), S(SE), S(TI), S(TE), S(VS), S(VE), S(ME), S(MR), S(MB), S(MH), S(MD), S(ZH),
-        S(ZR), S(dynamic_HIHE), S(SG), S(tbuf), S(hilites), S(KS), S(KE), S(nullstr),
+        S(tc_lcl_data), S(nh_VI), S(nh_VE), S(nh_Ic), S(UP), S(BC),
+        S(PC), S(HO), S(CL), S(CE), S(XD), S(SO), S(SE), S(TI), S(TE), S(VS), S(VE), S(ME), S(MR),
+        S(MB), S(MH), S(MD), S(ZH), S(ZR), S(dynamic_HIHE), S(SG), S(tbuf), S(hilites), S(KS),
+        S(KE), S(nullstr),
         S(tty_standout_on), S(tty_standout_off), S(__static_tty_decgraphics_termcap_fixup_ctrlN),
         S(__static_tty_decgraphics_termcap_fixup_ctrlO),
         S(__static_tty_decgraphics_termcap_fixup_appMode),
         S(__static_tty_decgraphics_termcap_fixup_numMode), S(__static_nomux_markers_enabled_cached),
         S(nomux_seq), S(nomux_anim_id), S(nomux_buf), S(nomux_fg_cur), S(nomux_attr_cur),
         S(nomux_decgfx_cur), S(nomux_out), S(nomux_raw_active), S(nomux_raw_row), S(nomux_raw_col),
-        S(nomux_raw_last_row), S(nomux_raw_last_col), S(tmspc10),
-        S(__static_tty_delay_output_no_delay), S(ti_map), S(nilstring), S(nulstr),
+        S(nomux_raw_last_row), S(nomux_raw_last_col),
+        S(tmspc10), S(__static_tty_delay_output_no_delay), S(ti_map), S(nilstring), S(nulstr),
         S(__static_term_curs_set_vis), S(__static_emit24bit_tcolorbuf),
         S(__static_emit256_tcolorbuf)
     ];

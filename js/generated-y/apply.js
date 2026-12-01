@@ -15,9 +15,10 @@ import * as NHM from './nhmacro.js';
 import * as FLD from './nhfield.js';
 import {
     IS_FURNITURE, Is_box, Is_candle, age_is_relative, bimanual, canspotmon, glyph_is_cmap,
-    glyph_is_monster, glyph_is_statue, glyph_to_obj, has_mcorpsenm, ignitable, is_axe, is_boots,
-    is_flimsy, is_floater, is_gloves, is_graystone, is_pick, is_pole, is_rider, is_unicorn,
-    is_vampshifter, is_wet_towel, is_whirly, m_next2u, obj_is_generic, touch_petrifies
+    glyph_is_monster,
+    glyph_is_statue, glyph_to_obj, has_mcorpsenm, ignitable, is_axe, is_boots, is_flimsy,
+    is_floater, is_gloves, is_graystone, is_pick, is_pole, is_rider, is_unicorn, is_vampshifter,
+    is_wet_towel, is_whirly, m_next2u, obj_is_generic, touch_petrifies
 } from './nhmacrofn.js';
 import {
     Blind, Blinded, BlindedTimeout, Conflict, Deaf, EJumping, Flying, Free_action, Fumbling, Glib,
@@ -95,7 +96,8 @@ import {
 import { genders } from './role.js';
 import {
     canseemon, feel_newsym, glyph_at, glyph_otyp, glyph_pm, map_invisible, map_object, newsym,
-    nul_glyphinfo, sensemon, tmp_at, unmap_invisible
+    nul_glyphinfo, sensemon,
+    tmp_at, unmap_invisible
 } from './display.js';
 import {
     attach_egg_hatch_timeout, begin_burn, end_burn, kill_egg, obj_has_timer, spot_stop_timers,
@@ -228,21 +230,22 @@ const $Gender_he = FLD.Gender_he, $Gender_him = FLD.Gender_him, $Gender_his = FL
       $objclass_oc_color = FLD.objclass_oc_color, $objclass_oc_cost = FLD.objclass_oc_cost,
       $objclass_oc_magic = FLD.objclass_oc_magic, $objclass_oc_material = FLD.objclass_oc_material,
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
-      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
-      $permonst_cnutrit = FLD.permonst_cnutrit, $permonst_mattk = FLD.permonst_mattk,
-      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
-      $permonst_mlet = FLD.permonst_mlet, $permonst_msize = FLD.permonst_msize,
-      $permonst_msound = FLD.permonst_msound, $prop_blocked = FLD.prop_blocked,
-      $prop_intrinsic = FLD.prop_intrinsic, $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags,
-      $rm_horizontal = FLD.rm_horizontal, $rm_typ = FLD.rm_typ, $sizeof_Gender = FLD.sizeof_Gender,
-      $sizeof_attack = FLD.sizeof_attack, $sizeof_menu_item = FLD.sizeof_menu_item,
-      $sizeof_mvitals = FLD.sizeof_mvitals, $sizeof_objclass = FLD.sizeof_objclass,
-      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
-      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
-      $sizeof_skills = FLD.sizeof_skills, $sizeof_symdef = FLD.sizeof_symdef,
-      $stairway_isladder = FLD.stairway_isladder, $symdef_explanation = FLD.symdef_explanation,
-      $trap_madeby_u = FLD.trap_madeby_u, $trap_ttyp = FLD.trap_ttyp, $trap_tx = FLD.trap_tx,
-      $trap_ty = FLD.trap_ty, $trapinfo_force_bungle = FLD.trapinfo_force_bungle,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $permonst_cnutrit = FLD.permonst_cnutrit,
+      $permonst_mattk = FLD.permonst_mattk, $permonst_mflags1 = FLD.permonst_mflags1,
+      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_mlet = FLD.permonst_mlet,
+      $permonst_msize = FLD.permonst_msize, $permonst_msound = FLD.permonst_msound,
+      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
+      $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags, $rm_horizontal = FLD.rm_horizontal,
+      $rm_typ = FLD.rm_typ, $sizeof_Gender = FLD.sizeof_Gender, $sizeof_attack = FLD.sizeof_attack,
+      $sizeof_menu_item = FLD.sizeof_menu_item, $sizeof_mvitals = FLD.sizeof_mvitals,
+      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
+      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
+      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_skills = FLD.sizeof_skills,
+      $sizeof_symdef = FLD.sizeof_symdef, $stairway_isladder = FLD.stairway_isladder,
+      $symdef_explanation = FLD.symdef_explanation, $trap_madeby_u = FLD.trap_madeby_u,
+      $trap_ttyp = FLD.trap_ttyp, $trap_tx = FLD.trap_tx, $trap_ty = FLD.trap_ty,
+      $trapinfo_force_bungle = FLD.trapinfo_force_bungle,
       $trapinfo_time_needed = FLD.trapinfo_time_needed, $trapinfo_tx = FLD.trapinfo_tx,
       $trapinfo_ty = FLD.trapinfo_ty, $u_conduct_killer = FLD.u_conduct_killer,
       $u_roleplay_deaf = FLD.u_roleplay_deaf,

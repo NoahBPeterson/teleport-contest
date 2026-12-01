@@ -13,8 +13,9 @@ import * as NHC from './nhconst.js';
 import * as NHM from './nhmacro.js';
 import * as FLD from './nhfield.js';
 import {
-    PARKEDMONSTER, canspotmon, cant_drown, greatest_erosion, grounded, has_mgivenname, helpless,
-    is_floater, is_metallic, is_pole, is_whirly, likes_lava, touch_petrifies
+    PARKEDMONSTER,
+    canspotmon, cant_drown, greatest_erosion, grounded, has_mgivenname, helpless, is_floater,
+    is_metallic, is_pole, is_whirly, likes_lava, touch_petrifies
 } from './nhmacrofn.js';
 import {
     Blind, Blind_telepat, Flying, Fumbling, Glib, HConfusion, HStun, HWounded_legs,

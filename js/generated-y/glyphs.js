@@ -22,9 +22,9 @@ import {
     glyph_is_male_statue, glyph_is_male_statue_piletop, glyph_is_monster,
     glyph_is_normal_female_monster, glyph_is_normal_male_monster, glyph_is_normal_piletop_obj,
     glyph_is_object, glyph_is_piletop_generic_obj, glyph_is_ridden_female_monster,
-    glyph_is_ridden_male_monster, glyph_is_statue, glyph_is_swallow, glyph_is_warning,
-    glyph_to_body_corpsenm, glyph_to_explosion, glyph_to_mon, glyph_to_obj,
-    glyph_to_statue_corpsenm, glyph_to_swallow
+    glyph_is_ridden_male_monster, glyph_is_statue,
+    glyph_is_swallow, glyph_is_warning, glyph_to_body_corpsenm, glyph_to_explosion, glyph_to_mon,
+    glyph_to_obj, glyph_to_statue_corpsenm, glyph_to_swallow
 } from './nhmacrofn.js';
 import { gc, gs, iflags } from './decl.js';
 import { add_custom_urep_entry, set_map_u, unicode_val } from './utf8map.js';
@@ -68,8 +68,9 @@ const $custom_nhcolor_nhcolor = FLD.custom_nhcolor_nhcolor,
       $sizeof_enum_dump = FLD.sizeof_enum_dump, $sizeof_find_struct = FLD.sizeof_find_struct,
       $sizeof_glyph_map = FLD.sizeof_glyph_map,
       $sizeof_glyphname_hash_index_entry_t = FLD.sizeof_glyphname_hash_index_entry_t,
-      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_objdescr = FLD.sizeof_objdescr,
-      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_symparse = FLD.sizeof_symparse,
+      $sizeof_objclass = FLD.sizeof_objclass,
+      $sizeof_objdescr = FLD.sizeof_objdescr, $sizeof_permonst = FLD.sizeof_permonst,
+      $sizeof_symparse = FLD.sizeof_symparse,
       $sizeof_symset_customization = FLD.sizeof_symset_customization,
       $sizeof_symset_customization_x4 = FLD.sizeof_symset_customization_x4,
       $sizeof_symsetentry = FLD.sizeof_symsetentry, $symparse_name = FLD.symparse_name,
@@ -1569,11 +1570,11 @@ export function __captureState(S) {
         S(zero_find), S(glyphname_hash_indices_ptr), S(glyphname_hash_indices_count),
         S(to_custom_symbol_find), S(nonzero_black),
         S(__static_to_custom_symset_entry_callback_glyphnag),
-        S(__static_to_custom_symset_entry_callback_colornag), S(cached_cmap_offset),
-        S(__static_compose_glyph_name_altar_text), S(__static_compose_glyph_name_zap_texts),
-        S(__static_compose_glyph_name_swallow_texts),
-        S(__static_compose_glyph_name_expl_type_texts), S(__static_compose_glyph_name_expl_texts),
-        S(__static_shuffle_customizations_offsets)
+        S(__static_to_custom_symset_entry_callback_colornag),
+        S(cached_cmap_offset), S(__static_compose_glyph_name_altar_text),
+        S(__static_compose_glyph_name_zap_texts), S(__static_compose_glyph_name_swallow_texts),
+        S(__static_compose_glyph_name_expl_type_texts),
+        S(__static_compose_glyph_name_expl_texts), S(__static_shuffle_customizations_offsets)
     ];
 }
 export function __resetState(P) {

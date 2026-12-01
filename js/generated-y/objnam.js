@@ -30,7 +30,8 @@ import {
 import { obj_descr, objects } from './objects.js';
 import {
     c_common_strings, cg, disp, flags, gd, gf, gm, gp, gu, gv, gw, gx, hands_obj, iflags,
-    program_state, svb, svc, svd, svl, svm, svp, u, uarmg, uskin, uwep, vowels, ynchars
+    program_state,
+    svb, svc, svd, svl, svm, svp, u, uarmg, uskin, uwep, vowels, ynchars
 } from './decl.js';
 import { get_obj_location, start_melt_ice_timeout } from './zap.js';
 import { Strlen_ } from './strutil.js';
@@ -178,8 +179,8 @@ const $Gender_he = FLD.Gender_he, $Gender_him = FLD.Gender_him, $Gender_his = FL
       $obj_cknown = FLD.obj_cknown, $obj_cobj = FLD.obj_cobj, $obj_corpsenm = FLD.obj_corpsenm,
       $obj_cursed = FLD.obj_cursed, $obj_dknown = FLD.obj_dknown, $obj_globby = FLD.obj_globby,
       $obj_greased = FLD.obj_greased, $obj_invlet = FLD.obj_invlet, $obj_known = FLD.obj_known,
-      $obj_lamplit = FLD.obj_lamplit, $obj_lknown = FLD.obj_lknown,
-      $obj_no_charge = FLD.obj_no_charge, $obj_o_id = FLD.obj_o_id,
+      $obj_lamplit = FLD.obj_lamplit,
+      $obj_lknown = FLD.obj_lknown, $obj_no_charge = FLD.obj_no_charge, $obj_o_id = FLD.obj_o_id,
       $obj_oartifact = FLD.obj_oartifact, $obj_obroken = FLD.obj_obroken,
       $obj_oclass = FLD.obj_oclass, $obj_oeaten = FLD.obj_oeaten, $obj_oeroded = FLD.obj_oeroded,
       $obj_oeroded2 = FLD.obj_oeroded2, $obj_oerodeproof = FLD.obj_oerodeproof,
@@ -195,8 +196,9 @@ const $Gender_he = FLD.Gender_he, $Gender_him = FLD.Gender_him, $Gender_his = FL
       $objclass_oc_merge = FLD.objclass_oc_merge,
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
       $objclass_oc_nowish = FLD.objclass_oc_nowish, $objclass_oc_prob = FLD.objclass_oc_prob,
-      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
-      $objclass_oc_uname = FLD.objclass_oc_uname, $objclass_oc_unique = FLD.objclass_oc_unique,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $objclass_oc_uname = FLD.objclass_oc_uname,
+      $objclass_oc_unique = FLD.objclass_oc_unique,
       $objclass_oc_uses_known = FLD.objclass_oc_uses_known,
       $objclass_oc_weight = FLD.objclass_oc_weight, $objdescr_oc_descr = FLD.objdescr_oc_descr,
       $permonst_cnutrit = FLD.permonst_cnutrit, $permonst_geno = FLD.permonst_geno,
@@ -427,7 +429,7 @@ const __s_called = cptr.lit(" called ");
 const __s_the__4 = cptr.lit("the");
 const __s_platinum_yendorian_express_card = cptr.lit("Platinum Yendorian Express Card");
 const __s_aobjnam = cptr.lit("aobjnam");
-const __s_s_s__6 = cptr.lit("%.*s %s");
+const __s_s_s__7 = cptr.lit("%.*s %s");
 const __s_yobjnam = cptr.lit("yobjnam");
 const __s_an_unpaid = cptr.lit("an unpaid ");
 const __s_your = cptr.lit("your ");
@@ -782,7 +784,7 @@ const __s_undiggable = cptr.lit("undiggable ");
 const __s_nondiggable = cptr.lit("nondiggable ");
 const __s_unphaseable = cptr.lit("unphaseable ");
 const __s_nonpasswall = cptr.lit("nonpasswall ");
-const __s_s_s__7 = cptr.lit("%s%s.");
+const __s_s_s__6 = cptr.lit("%s%s.");
 const __s_to_nowhere = cptr.lit(" to nowhere");
 const __s_creation_of_s_failed = cptr.lit("Creation of %s failed.");
 const __s_fountain = cptr.lit("fountain");
@@ -4560,7 +4562,7 @@ export function* aobjnam(otmp, verb) {
             2302,
             outbuf,
             256n,
-            __s_s_s__6,
+            __s_s_s__7,
             Number(BigInt.asIntN(32, (BigInt.asUintN(64, 254n - cptr.strlen(vt))))),
             bp,
             vt
@@ -6377,7 +6379,7 @@ function* wizterrainwish(d) {
         if ((t = (yield* maketrap(x, y, trap))) !== null) {
             trap = cptr.ldBits(cptr.add(t, $trap_ttyp), 0, 5, 0) | 0;
             tname = (yield* trapname(trap, 1));
-            (yield* pline(__s_s_s__7, (yield* An(tname)), (trap != NHC.MAGIC_PORTAL) ? __s_empty : __s_to_nowhere));
+            (yield* pline(__s_s_s__6, (yield* An(tname)), (trap != NHC.MAGIC_PORTAL) ? __s_empty : __s_to_nowhere));
         } else {
             (yield* pline(__s_creation_of_s_failed, (yield* an(tname))));
         }

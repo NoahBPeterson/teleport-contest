@@ -10,8 +10,9 @@ import * as NHM from './nhmacro.js';
 import * as FLD from './nhfield.js';
 import {
     IS_FURNITURE, Is_box, PARKEDMONSTER, SchroedingersBox, canspotmon, glyph_is_cmap,
-    glyph_is_monster, glyph_is_object, glyph_is_swallow, glyph_is_trap, glyph_is_warning,
-    glyph_to_mon, glyph_to_obj, has_mcorpsenm, helpless, is_cmap_furniture
+    glyph_is_monster,
+    glyph_is_object, glyph_is_swallow, glyph_is_trap, glyph_is_warning, glyph_to_mon, glyph_to_obj,
+    has_mcorpsenm, helpless, is_cmap_furniture
 } from './nhmacrofn.js';
 import {
     Blind, BlindedTimeout, Clairvoyant, Deaf, EDetect_monsters, HConfusion, HHallucination, HStun,
@@ -25,8 +26,9 @@ import {
 import {
     back_to_glyph, canseemon, cls, docrt, feel_location, feel_newsym, flash_glyph_at, flush_screen,
     glyph_at, glyph_pm, magic_map_background, map_background, map_engraving, map_invisible,
-    map_object, map_trap, mon_visible, newsym, see_monsters, sensemon, show_glyph, swallowed,
-    under_ground, under_water, unmap_invisible, unmap_object, warning_of, xy_set_wall_state
+    map_object,
+    map_trap, mon_visible, newsym, see_monsters, sensemon, show_glyph, swallowed, under_ground,
+    under_water, unmap_invisible, unmap_object, warning_of, xy_set_wall_state
 } from './display.js';
 import { getpos } from './getpos.js';
 import {
@@ -131,12 +133,12 @@ const $NhRegion_glyph = FLD.NhRegion_glyph, $Race_mnum = FLD.Race_mnum,
       $obj_oy = FLD.obj_oy, $obj_quan = FLD.obj_quan, $obj_spe = FLD.obj_spe,
       $obj_tknown = FLD.obj_tknown, $obj_v = FLD.obj_v, $objclass_oc_class = FLD.objclass_oc_class,
       $objclass_oc_material = FLD.objclass_oc_material, $objclass_oc_merge = FLD.objclass_oc_merge,
-      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $permonst_mflags1 = FLD.permonst_mflags1,
-      $permonst_mlet = FLD.permonst_mlet, $permonst_pmidx = FLD.permonst_pmidx,
-      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
-      $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags, $rm_horizontal = FLD.rm_horizontal,
-      $rm_roomno = FLD.rm_roomno, $rm_seenv = FLD.rm_seenv, $rm_typ = FLD.rm_typ,
-      $rm_waslit = FLD.rm_waslit, $sizeof_class_sym = FLD.sizeof_class_sym,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mlet = FLD.permonst_mlet,
+      $permonst_pmidx = FLD.permonst_pmidx, $prop_blocked = FLD.prop_blocked,
+      $prop_intrinsic = FLD.prop_intrinsic, $rm_candig = FLD.rm_candig, $rm_flags = FLD.rm_flags,
+      $rm_horizontal = FLD.rm_horizontal, $rm_roomno = FLD.rm_roomno, $rm_seenv = FLD.rm_seenv,
+      $rm_typ = FLD.rm_typ, $rm_waslit = FLD.rm_waslit, $sizeof_class_sym = FLD.sizeof_class_sym,
       $sizeof_coord = FLD.sizeof_coord, $sizeof_crystalballlevels = FLD.sizeof_crystalballlevels,
       $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
       $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,

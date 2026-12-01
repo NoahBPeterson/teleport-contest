@@ -42,7 +42,8 @@ const $de_params_dumpflgs = FLD.de_params_dumpflgs, $de_params_pfx = FLD.de_para
       $early_opt_valallowed = FLD.early_opt_valallowed, $enum_dump_nm = FLD.enum_dump_nm,
       $flag_initalign = FLD.flag_initalign, $flag_initgend = FLD.flag_initgend,
       $flag_initrace = FLD.flag_initrace, $flag_initrole = FLD.flag_initrole,
-      $flag_randomall = FLD.flag_randomall, $instance_flags_debug = FLD.instance_flags_debug,
+      $flag_randomall = FLD.flag_randomall,
+      $instance_flags_debug = FLD.instance_flags_debug,
       $instance_flags_fuzzerpending = FLD.instance_flags_fuzzerpending,
       $instance_flags_initoptions_noterminate = FLD.instance_flags_initoptions_noterminate,
       $instance_globals_c_cmdline_rcfile = FLD.instance_globals_c_cmdline_rcfile,
@@ -4805,8 +4806,8 @@ export function __captureState(S) {
         S(earlyopts), S(ArgVal_novalue), S(monsdump), S(objdump), S(defsym_cmap_dump),
         S(defsym_mon_syms_dump), S(defsym_mon_defchars_dump), S(objclass_defchars_dump),
         S(objclass_classes_dump), S(objclass_syms_dump), S(arti_enum_dump), S(mcastu_enum_dump),
-        S(__static_dump_enums_glyph_offsets_dump), S(__static_dump_enums_omdump),
-        S(__static_dump_enums_ed), S(__static_dump_enums_edmp)
+        S(__static_dump_enums_glyph_offsets_dump),
+        S(__static_dump_enums_omdump), S(__static_dump_enums_ed), S(__static_dump_enums_edmp)
     ];
 }
 export function __resetState(P) {

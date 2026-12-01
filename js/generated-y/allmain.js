@@ -64,8 +64,8 @@ import { clear_bypasses } from './worn.js';
 import { sanity_check } from './wizcmds.js';
 import { makewish } from './zap.js';
 import {
-    check_special_room, domove, end_running, lookaround, monster_nearby, near_capacity, nomul,
-    notice_all_mons, overexert_hp, pooleffects, runmode_delay_output, unmul
+    check_special_room, domove, end_running, lookaround, monster_nearby, near_capacity,
+    nomul, notice_all_mons, overexert_hp, pooleffects, runmode_delay_output, unmul
 } from './hack.js';
 import { done, done1 } from './end.js';
 import { l_nhcore_call, l_nhcore_init, nhl_pcall_handle } from './nhlua.js';
@@ -168,7 +168,8 @@ const $Race_adj = FLD.Race_adj, $RoleName_f = FLD.RoleName_f, $Role_allow = FLD.
       $instance_globals_y_youmonst = FLD.instance_globals_y_youmonst,
       $levelflags_fumaroles = FLD.levelflags_fumaroles,
       $levelflags_noautosearch = FLD.levelflags_noautosearch, $monst_data = FLD.monst_data,
-      $monst_movement = FLD.monst_movement, $mvitals_mvflags = FLD.mvitals_mvflags,
+      $monst_movement = FLD.monst_movement,
+      $mvitals_mvflags = FLD.mvitals_mvflags,
       $permonst_geno = FLD.permonst_geno, $permonst_mflags1 = FLD.permonst_mflags1,
       $permonst_mlet = FLD.permonst_mlet, $permonst_mmove = FLD.permonst_mmove,
       $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
@@ -192,14 +193,15 @@ const $Race_adj = FLD.Race_adj, $RoleName_f = FLD.RoleName_f, $Role_allow = FLD.
       $window_procs_win_get_nh_event = FLD.window_procs_win_get_nh_event,
       $window_procs_win_start_menu = FLD.window_procs_win_start_menu,
       $window_procs_wincap2 = FLD.window_procs_wincap2, $you_mfemale = FLD.you_mfemale,
-      $you_mh = FLD.you_mh, $you_mhmax = FLD.you_mhmax, $you_ualign = FLD.you_ualign,
-      $you_ualignbase = FLD.you_ualignbase, $you_ublesscnt = FLD.you_ublesscnt,
-      $you_uburied = FLD.you_uburied, $you_ucamefrom = FLD.you_ucamefrom,
-      $you_udg_cnt = FLD.you_udg_cnt, $you_uen = FLD.you_uen, $you_uenmax = FLD.you_uenmax,
-      $you_uevent = FLD.you_uevent, $you_uhave = FLD.you_uhave, $you_uhp = FLD.you_uhp,
-      $you_uhpmax = FLD.you_uhpmax, $you_uinvulnerable = FLD.you_uinvulnerable,
-      $you_uinwater = FLD.you_uinwater, $you_ulevel = FLD.you_ulevel, $you_ulycn = FLD.you_ulycn,
-      $you_umonnum = FLD.you_umonnum, $you_umonster = FLD.you_umonster,
+      $you_mh = FLD.you_mh, $you_mhmax = FLD.you_mhmax,
+      $you_ualign = FLD.you_ualign, $you_ualignbase = FLD.you_ualignbase,
+      $you_ublesscnt = FLD.you_ublesscnt, $you_uburied = FLD.you_uburied,
+      $you_ucamefrom = FLD.you_ucamefrom, $you_udg_cnt = FLD.you_udg_cnt, $you_uen = FLD.you_uen,
+      $you_uenmax = FLD.you_uenmax, $you_uevent = FLD.you_uevent,
+      $you_uhave = FLD.you_uhave, $you_uhp = FLD.you_uhp, $you_uhpmax = FLD.you_uhpmax,
+      $you_uinvulnerable = FLD.you_uinvulnerable,
+      $you_uinwater = FLD.you_uinwater, $you_ulevel = FLD.you_ulevel,
+      $you_ulycn = FLD.you_ulycn, $you_umonnum = FLD.you_umonnum, $you_umonster = FLD.you_umonster,
       $you_umoved = FLD.you_umoved, $you_umovement = FLD.you_umovement,
       $you_uprops = FLD.you_uprops, $you_uroleplay = FLD.you_uroleplay,
       $you_usleep = FLD.you_usleep, $you_usteed = FLD.you_usteed, $you_uswallow = FLD.you_uswallow,

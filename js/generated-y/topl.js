@@ -994,8 +994,8 @@ export function* tty_putmsghistory(msg, restoring_msghist) {
 let __c2js_rs = null;
 export function __captureState(S) {
     __c2js_rs = [
-        S(toplines_move), S(msg_moves), S(snapshot_mesgs), S(__static_tty_getmsghistory_nxtidx),
-        S(__static_tty_putmsghistory_initd)
+        S(toplines_move), S(msg_moves),
+        S(snapshot_mesgs), S(__static_tty_getmsghistory_nxtidx), S(__static_tty_putmsghistory_initd)
     ];
 }
 export function __resetState(P) {

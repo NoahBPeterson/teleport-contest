@@ -29,11 +29,13 @@ import { luaY_parser } from './lparser.js';
 // struct field offsets used below, bound at module scope so V8 folds them
 // (values from ./nhfield.js, which is the whole table)
 const $CClosure_f = FLD.CClosure_f, $CallInfo_callstatus = FLD.CallInfo_callstatus,
-      $CallInfo_next = FLD.CallInfo_next, $CallInfo_previous = FLD.CallInfo_previous,
-      $CallInfo_top = FLD.CallInfo_top, $CallInfo_u = FLD.CallInfo_u,
-      $CallInfo_u2 = FLD.CallInfo_u2, $CloseP_status = FLD.CloseP_status,
-      $Dyndata_gt = FLD.Dyndata_gt, $Dyndata_label = FLD.Dyndata_label,
-      $GCObject_tt = FLD.GCObject_tt, $LClosure_p = FLD.LClosure_p, $LX_l = FLD.LX_l,
+      $CallInfo_next = FLD.CallInfo_next,
+      $CallInfo_previous = FLD.CallInfo_previous, $CallInfo_top = FLD.CallInfo_top,
+      $CallInfo_u = FLD.CallInfo_u, $CallInfo_u2 = FLD.CallInfo_u2,
+      $CloseP_status = FLD.CloseP_status, $Dyndata_gt = FLD.Dyndata_gt,
+      $Dyndata_label = FLD.Dyndata_label, $GCObject_tt = FLD.GCObject_tt,
+      $LClosure_p = FLD.LClosure_p,
+      $LX_l = FLD.LX_l,
       $Labellist_size = FLD.Labellist_size, $Mbuffer_buffsize = FLD.Mbuffer_buffsize,
       $Proto_code = FLD.Proto_code, $Proto_flag = FLD.Proto_flag,
       $Proto_maxstacksize = FLD.Proto_maxstacksize, $Proto_numparams = FLD.Proto_numparams,
@@ -54,8 +56,8 @@ const $CClosure_f = FLD.CClosure_f, $CallInfo_callstatus = FLD.CallInfo_callstat
       $lua_State_openupval = FLD.lua_State_openupval, $lua_State_stack = FLD.lua_State_stack,
       $lua_State_stack_last = FLD.lua_State_stack_last, $lua_State_status = FLD.lua_State_status,
       $lua_State_tbclist = FLD.lua_State_tbclist, $lua_State_top = FLD.lua_State_top,
-      $lua_State_transferinfo = FLD.lua_State_transferinfo, $lua_longjmp_b = FLD.lua_longjmp_b,
-      $lua_longjmp_status = FLD.lua_longjmp_status;
+      $lua_State_transferinfo = FLD.lua_State_transferinfo,
+      $lua_longjmp_b = FLD.lua_longjmp_b, $lua_longjmp_status = FLD.lua_longjmp_status;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_error_in_error_handling = cptr.lit("error in error handling");

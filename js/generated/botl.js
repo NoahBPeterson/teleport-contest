@@ -609,8 +609,8 @@ const __s_options_hilite_status_s = cptr.lit("OPTIONS=hilite_status: %.*s");
 const __s_options_hilite_status_s__2 = cptr.lit("OPTIONS=hilite_status: %.*s\n");
 const __s_view_all_hilites_in_config_format = cptr.lit("View all hilites in config format");
 const __s_pct_s_tab = cptr.lit("%s\t");
-const __s_18s = cptr.lit("%-18s ");
-const __s_d_defined = cptr.lit("(%d defined)");
+const __s_18s__2 = cptr.lit("%-18s ");
+const __s_d_defined__2 = cptr.lit("(%d defined)");
 const __s_status_hilites = cptr.lit("Status hilites:");
 
 /* also used in insight.c */
@@ -7818,12 +7818,12 @@ export function status_hilite_menu() {
             } else {
                 void cptr.sprintf(
                     cptr.decay(buf),
-                    __s_18s,
+                    __s_18s__2,
                     cptr.ldPtro(initblstats, i, $sizeof_istat_s)
                 );
             }
             if (count)
-                void cptr.sprintf(eos(cptr.decay(buf)), __s_d_defined, count);
+                void cptr.sprintf(eos(cptr.decay(buf)), __s_d_defined__2, count);
             add_menu(
                 tmpwin,
                 nul_glyphinfo.v,

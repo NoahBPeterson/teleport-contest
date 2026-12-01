@@ -19,14 +19,17 @@ import {
 } from './nhmacrofn.js';
 import {
     Blind, Blind_telepat, Conflict, Deaf, Detect_monsters, Displaced, Fast, Hallucination, Invis,
-    Passes_walls, Punished, Underwater, Upolyd, create_nhwindow, destroy_nhwindow, display_nhwindow,
-    end_menu, mark_synch, nh_delay_output, putstr, start_menu, wait_synch
+    Passes_walls,
+    Punished, Underwater, Upolyd, create_nhwindow, destroy_nhwindow, display_nhwindow, end_menu,
+    mark_synch, nh_delay_output, putstr, start_menu, wait_synch
 } from './nhprop.js';
 import { findgold, mdrop_special_objs, mpickobj, remove_worn_item } from './steal.js';
 import {
     c_common_strings, cg, disp, flags, ga, gb, gc, gf, gi, gk, gm, go, gr, gs, gt, gu, gv, gy,
-    iflags, level_status, program_state, svl, svm, svp, svr, u, uarm, uarmc, uarmh, uarmu, uball,
-    ubirthday, uchain, uswapwep, ynaqchars, ynchars
+    iflags,
+    level_status,
+    program_state, svl, svm, svp, svr, u, uarm, uarmc, uarmh, uarmu, uball, ubirthday, uchain,
+    uswapwep, ynaqchars, ynchars
 } from './decl.js';
 import {
     Norep, There, You, You_cant, You_feel, You_hear, Your, impossible, livelog_printf, pline,
@@ -38,7 +41,8 @@ import {
 } from './mkobj.js';
 import {
     addinv, carrying, count_contents, count_unpaid, currency, freeinv, getobj, merge_choice, o_on,
-    sobj_at, update_inventory, xprname
+    sobj_at,
+    update_inventory, xprname
 } from './invent.js';
 import { Monnam, a_monnam, mon_nam, x_monnam, y_monnam } from './do_name.js';
 import { check_special_room, in_rooms, inv_cnt, money_cnt } from './hack.js';
@@ -178,21 +182,21 @@ const $Gender_he = FLD.Gender_he, $Gender_him = FLD.Gender_him, $Gender_his = FL
       $objclass_oc_name_known = FLD.objclass_oc_name_known,
       $objclass_oc_sell_maxseen = FLD.objclass_oc_sell_maxseen,
       $objclass_oc_sell_minseen = FLD.objclass_oc_sell_minseen,
-      $objclass_oc_spare1 = FLD.objclass_oc_spare1, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
-      $objclass_oc_weight = FLD.objclass_oc_weight, $oextra_omid = FLD.oextra_omid,
-      $permonst_cnutrit = FLD.permonst_cnutrit, $permonst_geno = FLD.permonst_geno,
-      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mflags2 = FLD.permonst_mflags2,
-      $permonst_mlet = FLD.permonst_mlet, $permonst_mlevel = FLD.permonst_mlevel,
-      $permonst_msound = FLD.permonst_msound, $prop_blocked = FLD.prop_blocked,
-      $prop_intrinsic = FLD.prop_intrinsic, $repo_location = FLD.repo_location,
-      $rm_edge = FLD.rm_edge, $rm_flags = FLD.rm_flags, $rm_roomno = FLD.rm_roomno,
-      $rm_seenv = FLD.rm_seenv, $rm_typ = FLD.rm_typ, $sizeof_Bill = FLD.sizeof_Bill,
-      $sizeof_Gender = FLD.sizeof_Gender, $sizeof_menu_item = FLD.sizeof_menu_item,
-      $sizeof_mkroom = FLD.sizeof_mkroom, $sizeof_mvitals = FLD.sizeof_mvitals,
-      $sizeof_objclass = FLD.sizeof_objclass, $sizeof_permonst = FLD.sizeof_permonst,
-      $sizeof_prop = FLD.sizeof_prop, $sizeof_rm = FLD.sizeof_rm,
-      $sizeof_rm_x21 = FLD.sizeof_rm_x21, $sizeof_shclass = FLD.sizeof_shclass,
-      $sizeof_sortbill_item = FLD.sizeof_sortbill_item,
+      $objclass_oc_spare1 = FLD.objclass_oc_spare1,
+      $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $objclass_oc_weight = FLD.objclass_oc_weight,
+      $oextra_omid = FLD.oextra_omid, $permonst_cnutrit = FLD.permonst_cnutrit,
+      $permonst_geno = FLD.permonst_geno, $permonst_mflags1 = FLD.permonst_mflags1,
+      $permonst_mflags2 = FLD.permonst_mflags2, $permonst_mlet = FLD.permonst_mlet,
+      $permonst_mlevel = FLD.permonst_mlevel, $permonst_msound = FLD.permonst_msound,
+      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
+      $repo_location = FLD.repo_location, $rm_edge = FLD.rm_edge, $rm_flags = FLD.rm_flags,
+      $rm_roomno = FLD.rm_roomno, $rm_seenv = FLD.rm_seenv, $rm_typ = FLD.rm_typ,
+      $sizeof_Bill = FLD.sizeof_Bill, $sizeof_Gender = FLD.sizeof_Gender,
+      $sizeof_menu_item = FLD.sizeof_menu_item, $sizeof_mkroom = FLD.sizeof_mkroom,
+      $sizeof_mvitals = FLD.sizeof_mvitals, $sizeof_objclass = FLD.sizeof_objclass,
+      $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
+      $sizeof_rm = FLD.sizeof_rm, $sizeof_rm_x21 = FLD.sizeof_rm_x21,
+      $sizeof_shclass = FLD.sizeof_shclass, $sizeof_sortbill_item = FLD.sizeof_sortbill_item,
       $sortbill_item_bidx = FLD.sortbill_item_bidx, $sortbill_item_cost = FLD.sortbill_item_cost,
       $sortbill_item_quan = FLD.sortbill_item_quan,
       $sortbill_item_queuedpay = FLD.sortbill_item_queuedpay,

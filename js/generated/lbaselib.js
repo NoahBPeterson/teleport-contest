@@ -7,11 +7,12 @@ import { uchar } from '../cmachine.js';
 import * as cptr from '../cptr.js';
 import * as FLD from './nhfield.js';
 import {
-    lua_callk, lua_concat, lua_error, lua_gc, lua_geti, lua_getmetatable, lua_gettop, lua_isstring,
-    lua_load, lua_next, lua_pcallk, lua_pushboolean, lua_pushcclosure, lua_pushinteger, lua_pushnil,
-    lua_pushnumber, lua_pushstring, lua_pushvalue, lua_rawequal, lua_rawget, lua_rawgeti,
-    lua_rawlen, lua_rawset, lua_rotate, lua_setfield, lua_setmetatable, lua_settop, lua_setupvalue,
-    lua_stringtonumber, lua_toboolean, lua_tolstring, lua_type, lua_typename, lua_warning
+    lua_callk, lua_concat, lua_error, lua_gc, lua_geti, lua_getmetatable, lua_gettop,
+    lua_isstring, lua_load, lua_next, lua_pcallk, lua_pushboolean, lua_pushcclosure,
+    lua_pushinteger, lua_pushnil, lua_pushnumber, lua_pushstring, lua_pushvalue, lua_rawequal,
+    lua_rawget, lua_rawgeti, lua_rawlen, lua_rawset, lua_rotate, lua_setfield, lua_setmetatable,
+    lua_settop, lua_setupvalue, lua_stringtonumber, lua_toboolean, lua_tolstring, lua_type,
+    lua_typename, lua_warning
 } from './lapi.js';
 import {
     luaL_argerror, luaL_checkany, luaL_checkinteger, luaL_checklstring, luaL_checkoption,

@@ -21,6 +21,7 @@
 // else throws so the gap is loud, never silent.
 
 import fs from 'node:fs';
+import { functionsOf, statesOf, stateKey, stateMap, renumberStates } from './layout-hint.mjs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
@@ -1841,7 +1842,13 @@ export const MACRO_HEADER_RE = /^\.\.\/include\/([A-Za-z0-9_]+\.h)$/;
 export const EMIT_VERSION = 12;
 
 export class Emitter {
-  constructor({ decls, lineOf, source, fileName, extraRecords, compileCwd, externBoxed, enumValues, constNames, macroDefs, fieldOffsets, macroExprDefs, macroFnDefs, pureFns, recordGlobals, recordArrays, bitfieldWidths }) {
+  constructor({ decls, lineOf, source, fileName, extraRecords, compileCwd, externBoxed, enumValues, constNames, macroDefs, fieldOffsets, macroExprDefs, macroFnDefs, pureFns, recordGlobals, recordArrays, bitfieldWidths, stringHint, baseline }) {
+    // literal -> the name the baseline build gave it (tools/c2js/layout-hint.mjs);
+    // those names are reserved, so a literal new since then cannot take one
+    this.stringHint = stringHint instanceof Map && stringHint.size ? stringHint : null;
+    this.stringHintNames = this.stringHint ? new Set(this.stringHint.values()) : null;
+    // the baseline build's functions, for the state-machine numbering
+    this.baselineFns = typeof baseline === 'string' ? functionsOf(baseline) : null;
     this.compileCwd = compileCwd;
     this.externBoxed = externBoxed || new Set();
     this.enumValues = enumValues instanceof Map ? enumValues : new Map(enumValues || []);
@@ -2324,16 +2331,21 @@ export class Emitter {
    * `__s_x1b_lbrack`.
    */
   stringName(raw) {
+    // A literal the baseline build had keeps the baseline's name, so a literal
+    // added since does not renumber the `__N` suffixes of every later one.
+    const hinted = this.stringHint && this.stringHint.get(raw);
+    if (hinted && !this.stringNamesUsed.has(hinted)) { this.stringNamesUsed.set(hinted, 1); STRING_STATS.named++; return hinted; }
+    const taken = (n) => this.stringNamesUsed.has(n) || (this.stringHintNames !== null && this.stringHintNames.has(n));
     const base = STRING_PREFIX + stringSlug(decodeJsLiteral(raw));
-    if (!this.stringNamesUsed.has(base)) { this.stringNamesUsed.set(base, 1); STRING_STATS.named++; return base; }
+    if (!taken(base)) { this.stringNamesUsed.set(base, 1); STRING_STATS.named++; return base; }
     // Collision: two distinct literals in one file slugged the same way (a
     // case difference, punctuation the slug drops, or the length cap). The
     // FIRST one keeps the bare name and later ones take `__2`, `__3`, ... —
     // deterministic because interning order is emission order, and unambiguous
     // because a slug never contains a doubled underscore (runs collapse).
-    let k = this.stringNamesUsed.get(base) + 1;
-    while (this.stringNamesUsed.has(`${base}__${k}`)) k++;
-    this.stringNamesUsed.set(base, k);
+    let k = (this.stringNamesUsed.get(base) || 1) + 1;
+    while (taken(`${base}__${k}`)) k++;
+    if (this.stringNamesUsed.has(base)) this.stringNamesUsed.set(base, k);
     this.stringNamesUsed.set(`${base}__${k}`, 1);
     STRING_STATS.collided++;
     return `${base}__${k}`;
@@ -6694,6 +6706,20 @@ export class Emitter {
     this.smClose(-1);
     this.setjmpVar = prevSetjmpVar;
     const cases = this.sm.cases;
+    // State numbers are labels: give each state the number the baseline build
+    // gave the same state (tools/c2js/layout-hint.mjs), so one state more near
+    // the top does not renumber every later one. A one-to-one renaming of
+    // every `case`, `__pc = N`, setjmp table entry and __smNums value; 0 and -1
+    // are fixed.
+    let smap = null;
+    if (this.baselineFns) {
+      const old = statesOf(this.baselineFns.get(this.currentFnName));
+      if (old) smap = stateMap(cases.map((c) => ({ num: c.num, key: stateKey(c.lines.join('\n')) })), old);
+      // every number a jump names must be a state the map covers
+      const named = cases.flatMap((c) => c.lines.flatMap((l) => [...l.matchAll(/__pc = (\d+)\b|\), (\d+)\); __sv = 0;/g)].map((m) => Number(m[1] ?? m[2]))));
+      if (smap && named.some((k) => !smap.has(k))) smap = null;
+    }
+    const SN = (k) => (smap && smap.has(k) ? smap.get(k) : k);
     const lines = [];
     // hoisted locals (states share function scope in C); address-taken
     // (boxed) locals must hoist as boxes — every ref uses name.v
@@ -6710,7 +6736,7 @@ export class Emitter {
       for (const c of n.inner || []) w(c);
     })(body);
     if (usesNumMap) {
-      lines.push(`    const __smNums = { ${info.ordered.map((n, i) => `${JSON.stringify(n)}: ${i + 1}`).join(', ')} };`);
+      lines.push(`    const __smNums = { ${info.ordered.map((n, i) => `${JSON.stringify(n)}: ${SN(i + 1)}`).join(', ')} };`);
     }
     lines.push('    let __pc = 0;');
     if (this.smSetjmp) lines.push('    let __sv = 0;', '    const __sjt = new Map();');
@@ -6718,9 +6744,9 @@ export class Emitter {
     if (this.smSetjmp) lines.push('        try {');
     lines.push('        switch (__pc) {');
     for (const c of cases) {
-      const label = c.num === 0 ? '0' : `${c.num}${c.num <= info.ordered.length ? ` /* ${info.ordered[c.num - 1]}: */` : ''}`;
+      const label = c.num === 0 ? '0' : `${SN(c.num)}${c.num <= info.ordered.length ? ` /* ${info.ordered[c.num - 1]}: */` : ''}`;
       lines.push(`        case ${label}: {`);
-      for (const l of c.lines) lines.push(l);
+      for (const l of c.lines) lines.push(smap ? renumberStates(l, smap) : l);
       lines.push('        }');
     }
     lines.push('        }');

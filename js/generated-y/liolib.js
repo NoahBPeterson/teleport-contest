@@ -21,7 +21,8 @@ import {
     lua_copy, lua_createtable, lua_getfield, lua_gettop, lua_newuserdatauv, lua_numbertocstring,
     lua_pushboolean, lua_pushcclosure, lua_pushfstring, lua_pushinteger, lua_pushnil,
     lua_pushstring, lua_pushvalue, lua_rawlen, lua_rotate, lua_setfield, lua_settop,
-    lua_stringtonumber, lua_toboolean, lua_tointegerx, lua_tolstring, lua_touserdata, lua_type
+    lua_stringtonumber, lua_toboolean, lua_tointegerx, lua_tolstring, lua_touserdata,
+    lua_type
 } from './lapi.js';
 
 // struct field offsets used below, bound at module scope so V8 folds them

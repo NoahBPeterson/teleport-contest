@@ -11,7 +11,9 @@ import { schar, u32div, uchar } from '../cmachine.js';
 import * as cptr from '../cptr.js';
 import * as NHC from './nhconst.js';
 import * as FLD from './nhfield.js';
-import { luaV_idiv, luaV_mod, luaV_modf, luaV_shiftl, luaV_tointegerns } from './lvm.js';
+import {
+    luaV_idiv, luaV_mod, luaV_modf, luaV_shiftl, luaV_tointegerns
+} from './lvm.js';
 import { luaT_trybinTM } from './ltm.js';
 import { luai_ctype_ } from './lctype.js';
 import { d } from './rnd.js';
@@ -24,8 +26,8 @@ import { luaM_free_, luaM_realloc_ } from './lmem.js';
 const $BuffFS_b = FLD.BuffFS_b, $BuffFS_blen = FLD.BuffFS_blen,
       $BuffFS_buffsize = FLD.BuffFS_buffsize, $BuffFS_err = FLD.BuffFS_err,
       $BuffFS_space = FLD.BuffFS_space, $TString_contents = FLD.TString_contents,
-      $TString_shrlen = FLD.TString_shrlen, $TString_tt = FLD.TString_tt,
-      $TValue_tt_ = FLD.TValue_tt_, $lua_State_top = FLD.lua_State_top;
+      $TString_shrlen = FLD.TString_shrlen,
+      $TString_tt = FLD.TString_tt, $TValue_tt_ = FLD.TValue_tt_, $lua_State_top = FLD.lua_State_top;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_xxnn = cptr.lit(".xXnN");

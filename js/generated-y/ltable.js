@@ -26,16 +26,18 @@ import { rnd } from './rnd.js';
 // struct field offsets used below, bound at module scope so V8 folds them
 // (values from ./nhfield.js, which is the whole table)
 const $Counters_deleted = FLD.Counters_deleted, $Counters_na = FLD.Counters_na,
-      $Counters_nums = FLD.Counters_nums, $GCObject_marked = FLD.GCObject_marked,
-      $NodeKey_key_tt = FLD.NodeKey_key_tt, $NodeKey_key_val = FLD.NodeKey_key_val,
-      $NodeKey_next = FLD.NodeKey_next, $NodeKey_tt_ = FLD.NodeKey_tt_,
-      $TString_hash = FLD.TString_hash, $TString_marked = FLD.TString_marked,
-      $TString_shrlen = FLD.TString_shrlen, $TString_tt = FLD.TString_tt,
-      $TValue_tt_ = FLD.TValue_tt_, $Table_array = FLD.Table_array, $Table_asize = FLD.Table_asize,
-      $Table_flags = FLD.Table_flags, $Table_lsizenode = FLD.Table_lsizenode,
-      $Table_marked = FLD.Table_marked, $Table_metatable = FLD.Table_metatable,
-      $Table_node = FLD.Table_node, $global_State_seed = FLD.global_State_seed,
-      $lua_State_l_G = FLD.lua_State_l_G, $lua_State_top = FLD.lua_State_top,
+      $Counters_nums = FLD.Counters_nums,
+      $GCObject_marked = FLD.GCObject_marked, $NodeKey_key_tt = FLD.NodeKey_key_tt,
+      $NodeKey_key_val = FLD.NodeKey_key_val, $NodeKey_next = FLD.NodeKey_next,
+      $NodeKey_tt_ = FLD.NodeKey_tt_, $TString_hash = FLD.TString_hash,
+      $TString_marked = FLD.TString_marked, $TString_shrlen = FLD.TString_shrlen,
+      $TString_tt = FLD.TString_tt, $TValue_tt_ = FLD.TValue_tt_,
+      $Table_array = FLD.Table_array, $Table_asize = FLD.Table_asize,
+      $Table_flags = FLD.Table_flags,
+      $Table_lsizenode = FLD.Table_lsizenode, $Table_marked = FLD.Table_marked,
+      $Table_metatable = FLD.Table_metatable, $Table_node = FLD.Table_node,
+      $global_State_seed = FLD.global_State_seed, $lua_State_l_G = FLD.lua_State_l_G,
+      $lua_State_top = FLD.lua_State_top,
       $sizeof_Node = FLD.sizeof_Node, $sizeof_TValue = FLD.sizeof_TValue;
 
 // string literals (C char* uses decay to CPtr into these static buffers)

@@ -13,11 +13,13 @@ import { u } from './decl.js';
 
 // struct field offsets used below, bound at module scope so V8 folds them
 // (values from ./nhfield.js, which is the whole table)
-const $NewExt_ts = FLD.NewExt_ts, $TString_contents = FLD.TString_contents,
-      $TString_extra = FLD.TString_extra, $TString_falloc = FLD.TString_falloc,
+const $NewExt_ts = FLD.NewExt_ts,
+      $TString_contents = FLD.TString_contents, $TString_extra = FLD.TString_extra,
+      $TString_falloc = FLD.TString_falloc,
       $TString_hash = FLD.TString_hash, $TString_marked = FLD.TString_marked,
       $TString_shrlen = FLD.TString_shrlen, $TString_u = FLD.TString_u,
-      $TString_ud = FLD.TString_ud, $TValue_tt_ = FLD.TValue_tt_, $Udata_len = FLD.Udata_len,
+      $TString_ud = FLD.TString_ud,
+      $TValue_tt_ = FLD.TValue_tt_, $Udata_len = FLD.Udata_len,
       $Udata_metatable = FLD.Udata_metatable, $Udata_nuvalue = FLD.Udata_nuvalue,
       $Udata_uv = FLD.Udata_uv, $global_State_currentwhite = FLD.global_State_currentwhite,
       $global_State_memerrmsg = FLD.global_State_memerrmsg,

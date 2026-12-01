@@ -3002,7 +3002,8 @@ export function __captureState(S) {
         S(__static_domonnoise_arrest_msg), S(__static_domonnoise_soldier_foe_msg),
         S(__static_domonnoise_soldier_pax_msg), S(__static_dochat_walltalk),
         S(__static_tiphat_reaction), S(sounddir), S(soundprocs), S(nosound_procs),
-        S(soundlib_choices), S(__static_base_soundname_to_filename_suffix)
+        S(soundlib_choices),
+        S(__static_base_soundname_to_filename_suffix)
     ];
 }
 export function __resetState(P) {

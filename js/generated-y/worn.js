@@ -14,9 +14,11 @@ import * as NHM from './nhmacro.js';
 import * as FLD from './nhfield.js';
 import {
     ARM_BONUS, Is_dragon_mail, Is_dragon_scales, WrappingAllowed, bimanual, cantweararm,
-    could_twoweap, has_mcorpsenm, is_ammo, is_boots, is_cloak, is_elven_armor, is_flimsy, is_gloves,
-    is_helmet, is_launcher, is_missile, is_shield, is_shirt, is_suit, is_weptool, is_whirly,
-    touch_petrifies
+    could_twoweap, has_mcorpsenm,
+    is_ammo,
+    is_boots, is_cloak, is_elven_armor, is_flimsy, is_gloves, is_helmet, is_launcher, is_missile,
+    is_shield, is_shirt,
+    is_suit, is_weptool, is_whirly, touch_petrifies
 } from './nhmacrofn.js';
 import { ETelepat, See_invisible, Stone_resistance } from './nhprop.js';
 import {
@@ -98,16 +100,18 @@ const $Gender_him = FLD.Gender_him, $Gender_his = FLD.Gender_his, $Role_mnum = F
       $objclass_oc_material = FLD.objclass_oc_material, $objclass_oc_merge = FLD.objclass_oc_merge,
       $objclass_oc_oc1 = FLD.objclass_oc_oc1, $objclass_oc_oprop = FLD.objclass_oc_oprop,
       $objclass_oc_subtyp = FLD.objclass_oc_subtyp, $permonst_ac = FLD.permonst_ac,
-      $permonst_mattk = FLD.permonst_mattk, $permonst_mflags1 = FLD.permonst_mflags1,
-      $permonst_mlet = FLD.permonst_mlet, $permonst_mmove = FLD.permonst_mmove,
-      $permonst_msize = FLD.permonst_msize, $prop_blocked = FLD.prop_blocked,
-      $prop_intrinsic = FLD.prop_intrinsic, $sizeof_Gender = FLD.sizeof_Gender,
-      $sizeof_attack = FLD.sizeof_attack, $sizeof_objclass = FLD.sizeof_objclass,
+      $permonst_mattk = FLD.permonst_mattk,
+      $permonst_mflags1 = FLD.permonst_mflags1, $permonst_mlet = FLD.permonst_mlet,
+      $permonst_mmove = FLD.permonst_mmove, $permonst_msize = FLD.permonst_msize,
+      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
+      $sizeof_Gender = FLD.sizeof_Gender, $sizeof_attack = FLD.sizeof_attack,
+      $sizeof_objclass = FLD.sizeof_objclass,
       $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
       $sizeof_worn = FLD.sizeof_worn, $u_roleplay_nudist = FLD.u_roleplay_nudist,
       $worn_w_obj = FLD.worn_w_obj, $worn_w_what = FLD.worn_w_what, $you_twoweap = FLD.you_twoweap,
-      $you_umonnum = FLD.you_umonnum, $you_unblind_telepat_range = FLD.you_unblind_telepat_range,
-      $you_uprops = FLD.you_uprops, $you_uroleplay = FLD.you_uroleplay, $you_usteed = FLD.you_usteed;
+      $you_umonnum = FLD.you_umonnum,
+      $you_unblind_telepat_range = FLD.you_unblind_telepat_range, $you_uprops = FLD.you_uprops,
+      $you_uroleplay = FLD.you_uroleplay, $you_usteed = FLD.you_usteed;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_suit = cptr.lit("suit");

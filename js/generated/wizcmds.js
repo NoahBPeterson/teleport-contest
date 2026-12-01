@@ -386,22 +386,22 @@ const __s_wiz_objprobs = cptr.lit("wiz_objprobs");
 const __s_4d_4d_6_2f_s = cptr.lit("%4d / %4d (%6.2f%%): %s");
 const __s_how_many_random_monsters_to_migrate_to = cptr.lit("How many random monsters to migrate to next level? [0]");
 const __s_can_t_get_there_from_here = cptr.lit("Can't get there from here.");
-const __s_glyph_glyph_identifier_sym_clr = cptr.lit("glyph\tglyph identifier\tsym\tclr\tcustomcolor\tunicode\tutf8");
-const __s_glyph_glyph_identifier_sym_clr__2 = cptr.lit("    glyph  glyph identifier                             sym   clr customcolor unicode utf8");
+const __s_glyph_glyph_identifier_sym_clr__2 = cptr.lit("glyph\tglyph identifier\tsym\tclr\tcustomcolor\tunicode\tutf8");
+const __s_glyph_glyph_identifier_sym_clr = cptr.lit("    glyph  glyph identifier                             sym   clr customcolor unicode utf8");
 const __s_s_colorcount_ld_s = cptr.lit("%s: colorcount=%ld %s");
 const __s_default = cptr.lit("default");
 const __s_active = cptr.lit(", active");
 const __s_handler_s = cptr.lit(", handler=%s");
 const __s_04d_s = cptr.lit("[%04d]\t%s\t");
-const __s_03d_02d = cptr.lit("'\\%03d'\t%02d\t");
-const __s_011lx = cptr.lit("%011lx\t");
+const __s_03d_02d__2 = cptr.lit("'\\%03d'\t%02d\t");
+const __s_011lx__2 = cptr.lit("%011lx\t");
 const __s_04d_45s = cptr.lit("[%04d] %-45s");
-const __s_03d_02d__2 = cptr.lit("'\\%03d' %02d ");
-const __s_011lx__2 = cptr.lit("%011lx ");
+const __s_03d_02d__3 = cptr.lit("'\\%03d' %02d ");
+const __s_011lx__3 = cptr.lit("%011lx ");
 const __s_u_04lx = cptr.lit("U+%04lx");
 const __s_c_d__2 = cptr.lit("%c<%d>");
 const __s_wizcustom_callback = cptr.lit("wizcustom_callback");
-const __s_s_s_s_s = cptr.lit("%s%s%s%s");
+const __s_s_s_s_s__2 = cptr.lit("%s%s%s%s");
 
 /* #wizwish command - wish for something */
 /** C ref: wizcmds.c:32 @returns {CInt} */
@@ -3101,8 +3101,8 @@ export function wiz_custom() {
         win = create_nhwindow()(NHM.NHW_MENU);
         start_menu()(win, 0n);
         let heading = cptr.ld1so(iflags, $instance_flags_menu_tab_sep)
-                ? __s_glyph_glyph_identifier_sym_clr
-                : __s_glyph_glyph_identifier_sym_clr__2;
+                ? __s_glyph_glyph_identifier_sym_clr__2
+                : __s_glyph_glyph_identifier_sym_clr;
         add_menu_heading(win, heading);
         void cptr.sprintf(
             cptr.decay(bufa),
@@ -3185,24 +3185,6 @@ export function wizcustom_callback(win, glyphnum, id) {
                 void cptr.sprintf(cptr.decay(bufa), __s_04d_s, glyphnum, id);
                 void cptr.sprintf(
                     cptr.decay(bufb),
-                    __s_03d_02d,
-                    cptr.ld1uo2(
-                        gs,
-                        cptr.ldI32o(cgm, $glyph_map_sym + $classic_representation_symidx),
-                        1,
-                        $instance_globals_s_showsyms
-                    ),
-                    cptr.ldI32o(cgm, $glyph_map_sym)
-                );
-                void cptr.sprintf(
-                    cptr.decay(bufc),
-                    __s_011lx,
-                    BigInt((cptr.ldI32o(cgm, $glyph_map_customcolor) >>> 0) >>> 0)
-                );
-            } else {
-                void cptr.sprintf(cptr.decay(bufa), __s_04d_45s, glyphnum, id);
-                void cptr.sprintf(
-                    cptr.decay(bufb),
                     __s_03d_02d__2,
                     cptr.ld1uo2(
                         gs,
@@ -3215,6 +3197,24 @@ export function wizcustom_callback(win, glyphnum, id) {
                 void cptr.sprintf(
                     cptr.decay(bufc),
                     __s_011lx__2,
+                    BigInt((cptr.ldI32o(cgm, $glyph_map_customcolor) >>> 0) >>> 0)
+                );
+            } else {
+                void cptr.sprintf(cptr.decay(bufa), __s_04d_45s, glyphnum, id);
+                void cptr.sprintf(
+                    cptr.decay(bufb),
+                    __s_03d_02d__3,
+                    cptr.ld1uo2(
+                        gs,
+                        cptr.ldI32o(cgm, $glyph_map_sym + $classic_representation_symidx),
+                        1,
+                        $instance_globals_s_showsyms
+                    ),
+                    cptr.ldI32o(cgm, $glyph_map_sym)
+                );
+                void cptr.sprintf(
+                    cptr.decay(bufc),
+                    __s_011lx__3,
                     BigInt((cptr.ldI32o(cgm, $glyph_map_customcolor) >>> 0) >>> 0)
                 );
             }
@@ -3243,7 +3243,7 @@ export function wizcustom_callback(win, glyphnum, id) {
                 2034,
                 cptr.decay(buf),
                 256n,
-                __s_s_s_s_s,
+                __s_s_s_s_s__2,
                 cptr.decay(bufa),
                 cptr.decay(bufb),
                 cptr.decay(bufc),

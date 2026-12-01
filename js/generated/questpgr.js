@@ -909,7 +909,8 @@ export function deliver_splev_message() {
 let __c2js_rs = null;
 export function __captureState(S) {
     __c2js_rs = [
-        S(questlua), S(__static_com_pager_core_howtoput), S(__static_com_pager_core_howtoput2i)
+        S(questlua),
+        S(__static_com_pager_core_howtoput), S(__static_com_pager_core_howtoput2i)
     ];
 }
 export function __resetState(P) {

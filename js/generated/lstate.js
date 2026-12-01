@@ -23,8 +23,9 @@ import { luaO_codeparam } from './lobject.js';
 // struct field offsets used below, bound at module scope so V8 folds them
 // (values from ./nhfield.js, which is the whole table)
 const $CallInfo_callstatus = FLD.CallInfo_callstatus, $CallInfo_next = FLD.CallInfo_next,
-      $CallInfo_previous = FLD.CallInfo_previous, $CallInfo_top = FLD.CallInfo_top,
-      $CallInfo_u = FLD.CallInfo_u, $LX_l = FLD.LX_l, $TString_contents = FLD.TString_contents,
+      $CallInfo_previous = FLD.CallInfo_previous,
+      $CallInfo_top = FLD.CallInfo_top, $CallInfo_u = FLD.CallInfo_u,
+      $LX_l = FLD.LX_l, $TString_contents = FLD.TString_contents,
       $TString_shrlen = FLD.TString_shrlen, $TValue_tt_ = FLD.TValue_tt_,
       $global_State_GCdebt = FLD.global_State_GCdebt,
       $global_State_GCmarked = FLD.global_State_GCmarked,
@@ -44,11 +45,12 @@ const $CallInfo_callstatus = FLD.CallInfo_callstatus, $CallInfo_next = FLD.CallI
       $global_State_gcparams = FLD.global_State_gcparams,
       $global_State_gcstate = FLD.global_State_gcstate,
       $global_State_gcstopem = FLD.global_State_gcstopem,
-      $global_State_gcstp = FLD.global_State_gcstp, $global_State_gray = FLD.global_State_gray,
+      $global_State_gcstp = FLD.global_State_gcstp,
+      $global_State_gray = FLD.global_State_gray,
       $global_State_grayagain = FLD.global_State_grayagain,
       $global_State_l_registry = FLD.global_State_l_registry,
-      $global_State_mainth = FLD.global_State_mainth, $global_State_mt = FLD.global_State_mt,
-      $global_State_nilvalue = FLD.global_State_nilvalue,
+      $global_State_mainth = FLD.global_State_mainth,
+      $global_State_mt = FLD.global_State_mt, $global_State_nilvalue = FLD.global_State_nilvalue,
       $global_State_old1 = FLD.global_State_old1, $global_State_panic = FLD.global_State_panic,
       $global_State_reallyold = FLD.global_State_reallyold,
       $global_State_seed = FLD.global_State_seed, $global_State_strt = FLD.global_State_strt,
@@ -69,7 +71,8 @@ const $CallInfo_callstatus = FLD.CallInfo_callstatus, $CallInfo_next = FLD.CallI
       $lua_State_stack_last = FLD.lua_State_stack_last, $lua_State_status = FLD.lua_State_status,
       $lua_State_tbclist = FLD.lua_State_tbclist, $lua_State_top = FLD.lua_State_top,
       $lua_State_tt = FLD.lua_State_tt, $lua_State_twups = FLD.lua_State_twups,
-      $stringtable_nuse = FLD.stringtable_nuse, $stringtable_size = FLD.stringtable_size;
+      $stringtable_nuse = FLD.stringtable_nuse,
+      $stringtable_size = FLD.stringtable_size;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_c_stack_overflow = cptr.lit("C stack overflow");

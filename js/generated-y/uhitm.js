@@ -45,7 +45,8 @@ import {
 } from './pline.js';
 import {
     canseemon, glyph_at, glyph_pm, is_safemon, map_invisible, map_location, newsym, sensemon,
-    shieldeff, tmp_at, tp_sensemon, unmap_invisible
+    shieldeff,
+    tmp_at, tp_sensemon, unmap_invisible
 } from './display.js';
 import {
     Adjmonnam, Mgender, Monnam, Some_Monnam, a_monnam, hcolor, hliquid, l_monnam, mon_nam,

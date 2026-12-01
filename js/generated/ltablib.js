@@ -14,7 +14,8 @@ import {
 import {
     luaL_addlstring, luaL_addvalue, luaL_argerror, luaL_buffinit, luaL_checkinteger, luaL_checktype,
     luaL_checkversion_, luaL_error, luaL_len, luaL_makeseed, luaL_optinteger, luaL_optlstring,
-    luaL_pushresult, luaL_setfuncs
+    luaL_pushresult,
+    luaL_setfuncs
 } from './lauxlib.js';
 
 // struct field offsets used below, bound at module scope so V8 folds them

@@ -62,8 +62,8 @@ import { encumber_msg } from './pickup.js';
 
 // struct field offsets used below, bound at module scope so V8 folds them
 // (values from ./nhfield.js, which is the whole table)
-const $Gender_his = FLD.Gender_his, $RoleName_f = FLD.RoleName_f,
-      $c_color_names_c_amber = FLD.c_color_names_c_amber,
+const $Gender_his = FLD.Gender_his,
+      $RoleName_f = FLD.RoleName_f, $c_color_names_c_amber = FLD.c_color_names_c_amber,
       $c_color_names_c_blue = FLD.c_color_names_c_blue,
       $condtests_t_enabled = FLD.condtests_t_enabled,
       $context_info_objsplit = FLD.context_info_objsplit, $flag_female = FLD.flag_female,
@@ -84,14 +84,16 @@ const $Gender_his = FLD.Gender_his, $RoleName_f = FLD.RoleName_f,
       $objclass_oc_big = FLD.objclass_oc_big, $objclass_oc_subtyp = FLD.objclass_oc_subtyp,
       $permonst_mattk = FLD.permonst_mattk, $permonst_mflags1 = FLD.permonst_mflags1,
       $permonst_msize = FLD.permonst_msize, $permonst_msound = FLD.permonst_msound,
-      $prop_blocked = FLD.prop_blocked, $prop_intrinsic = FLD.prop_intrinsic,
-      $sizeof_Gender = FLD.sizeof_Gender, $sizeof_attack = FLD.sizeof_attack,
+      $prop_blocked = FLD.prop_blocked,
+      $prop_intrinsic = FLD.prop_intrinsic, $sizeof_Gender = FLD.sizeof_Gender,
+      $sizeof_attack = FLD.sizeof_attack,
       $sizeof_condtests_t = FLD.sizeof_condtests_t, $sizeof_objclass = FLD.sizeof_objclass,
       $sizeof_permonst = FLD.sizeof_permonst, $sizeof_prop = FLD.sizeof_prop,
-      $u_roleplay_deaf = FLD.u_roleplay_deaf, $you_twoweap = FLD.you_twoweap,
-      $you_uhandedness = FLD.you_uhandedness, $you_umonnum = FLD.you_umonnum,
-      $you_umonster = FLD.you_umonster, $you_uprops = FLD.you_uprops,
-      $you_uroleplay = FLD.you_uroleplay, $you_usteed = FLD.you_usteed, $you_uy = FLD.you_uy;
+      $u_roleplay_deaf = FLD.u_roleplay_deaf,
+      $you_twoweap = FLD.you_twoweap, $you_uhandedness = FLD.you_uhandedness,
+      $you_umonnum = FLD.you_umonnum, $you_umonster = FLD.you_umonster,
+      $you_uprops = FLD.you_uprops, $you_uroleplay = FLD.you_uroleplay,
+      $you_usteed = FLD.you_usteed, $you_uy = FLD.you_uy;
 
 // string literals (C char* uses decay to CPtr into these static buffers)
 const __s_s_shining = cptr.lit("%s shining.");

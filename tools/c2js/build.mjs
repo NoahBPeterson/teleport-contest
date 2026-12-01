@@ -24,6 +24,7 @@ import { listTargets, collectFile, buildSymbolMap, loadSlimIr, slimIrPath } from
 import { EMIT_VERSION, CONST_NS, CONST_MODULE, MACRO_NS, MACRO_MODULE, FIELD_NS, FIELD_MODULE, FIELD_PREFIX, PROP_MODULE, MACRO_FN_MODULE, MACRO_HELPERS, MACRO_FN_HELPERS, RNG_MODULE, RNG_HELPERS, JS_RESERVED, assertNoAbsolutePaths } from './emit.mjs';
 import { formatSource, wrapImport, fillItems, FMT_ON, FMT_COLS, FMT_STATS } from './jsfmt.mjs';
 import { C_ROOT } from './c-root.mjs';
+import { baselineModule, importLayouts, fieldLayout, stringNameMap, fillItemsLike } from './layout-hint.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const TRANSPILER_VERSION = 'c2js emit v1+batch';
@@ -653,9 +654,9 @@ function writePropModule(symbols) {
     `// Transpiler: tools/c2js ${TRANSPILER_VERSION}`,
     '// See docs/NOTES-readability.md §3 (macro-body helpers).',
     '',
-    ...imports.map((l) => wrapImport(l)),
+    ...imports.map((l) => wrapImportLike(l, importLayouts(baselineModule(base)))),
     '',
-    ...(fieldRefs.size ? [fieldPreamble(fieldRefs, null, base), ''] : []),
+    ...(fieldRefs.size ? [fieldPreamble(fieldRefs, null, base, fieldLayout(baselineModule(base), FIELD_PREFIX)), ''] : []),
     formatSource(text, { where: base }),
     '',
   ];
@@ -717,9 +718,9 @@ function writeMacroFnModule(symbols) {
     `// Transpiler: tools/c2js ${TRANSPILER_VERSION}`,
     '// See docs/NOTES-emit-hygiene.md §3 (function-like macros, tier 1.12).',
     '',
-    ...imports.map((l) => wrapImport(l)),
+    ...imports.map((l) => wrapImportLike(l, importLayouts(baselineModule(base)))),
     '',
-    ...(fieldRefs.size ? [fieldPreamble(fieldRefs, null, base), ''] : []),
+    ...(fieldRefs.size ? [fieldPreamble(fieldRefs, null, base, fieldLayout(baselineModule(base), FIELD_PREFIX)), ''] : []),
     formatSource(text, { where: base }),
     '',
   ];
@@ -783,6 +784,20 @@ function writeRngModule() {
 }
 
 /**
+ * wrapImport, keeping the line breaks the baseline build gave the same
+ * import list (tools/c2js/layout-hint.mjs): a wrapped list stays wrapped and
+ * a new name joins the line of its sorted neighbour instead of reflowing the
+ * whole list. Layout only; the statement is the same.
+ */
+function wrapImportLike(line, layouts) {
+  if (!FMT_ON || !layouts) return wrapImport(line);
+  const m = line.match(/^import \{ (.*) \} from ('([^']*)');$/);
+  const old = m && layouts.get(m[3]);
+  if (!old || !old.wrapped) return wrapImport(line);
+  return ['import {', ...fillItemsLike(m[1].split(', '), 4, old.lines, FMT_COLS, ',', fillItems), `} from ${m[2]};`].join('\n');
+}
+
+/**
  * The module-scope bindings for the struct field offsets a file uses.
  *
  * A site spells the offset `$monst_data` rather than `FLD.monst_data` because
@@ -794,7 +809,7 @@ function writeRngModule() {
  * The `$` prefix cannot collide with anything the emitter emits for C code,
  * since a C identifier cannot contain `$`; the assertion is kept anyway.
  */
-function fieldPreamble(refs, declared, where) {
+function fieldPreamble(refs, declared, where, oldLines = null) {
   if (!refs.size) return null;
   const names = [...refs].sort();
   const clash = names.filter((n) => declared && declared.has(FIELD_PREFIX + n));
@@ -812,7 +827,7 @@ function fieldPreamble(refs, declared, where) {
     return lines.join('\n');
   }
   // filled to the column budget, continuations aligned under the first binding
-  const body = fillItems(names.map((n) => `${FIELD_PREFIX}${n} = ${FIELD_NS}.${n}`), 6);
+  const body = fillItemsLike(names.map((n) => `${FIELD_PREFIX}${n} = ${FIELD_NS}.${n}`), 6, oldLines, FMT_COLS, ',', fillItems);
   body[0] = `const ${body[0].trimStart()}`;
   body[body.length - 1] += ';';
   return [...lines, ...body].join('\n');
@@ -893,7 +908,8 @@ function assemble({ name, srcRel, sha, emitter, chunks, prelude, crossImports })
     imports.push(`import { ${names.sort().join(', ')} } from './${file}.js';`);
   }
 
-  const fieldTable = fieldPreamble(emitter.fieldRefs, emitter.declared, `${name}.c`);
+  const baseline = baselineModule(`${name}.js`);
+  const fieldTable = fieldPreamble(emitter.fieldRefs, emitter.declared, `${name}.c`, fieldLayout(baseline, FIELD_PREFIX));
 
   // Named after their own content (STRING_PREFIX in emit.mjs). The `__s_`
   // prefix is checked rather than assumed: a C identifier may legally start
@@ -908,7 +924,8 @@ function assemble({ name, srcRel, sha, emitter, chunks, prelude, crossImports })
       ...emitter.stringList.map((raw, i) => `const ${stringNames[i]} = cptr.lit(${raw});`)].join('\n')
     : null;
 
-  const out = [header, '', ...imports.map((l) => wrapImport(l)), '', ...(fieldTable ? [fieldTable, ''] : []), ...(prelude ? [prelude, ''] : []), ...(stringTable ? [stringTable, ''] : []), bodyText, ''].join('\n');
+  const layouts = importLayouts(baseline);
+  const out = [header, '', ...imports.map((l) => wrapImportLike(l, layouts)), '', ...(fieldTable ? [fieldTable, ''] : []), ...(prelude ? [prelude, ''] : []), ...(stringTable ? [stringTable, ''] : []), bodyText, ''].join('\n');
   // __FILE__ hygiene: nothing this machine knows about its own filesystem may
   // reach the shipped tree (emit.mjs, sourcePathSpelling)
   assertNoAbsolutePaths(out, `${name}.js`);
@@ -1088,7 +1105,7 @@ function buildAll() {
       // current emitter (prelude included, no cross imports) — the batch
       // import graph reads them from disk, so a stale emission breaks parity
       try {
-        const emitter = new Emitter({ decls: pf.decls, lineOf: pf.lineOf, source: fs.readFileSync(pf.file, 'utf8'), fileName: `${pf.name}.c`, extraRecords: pf.recordDefs, compileCwd: compileCwdFor(pf.file), anonByLoc: pf.anonByLoc, externBoxed, enumValues: pf.enumValues, constNames, macroDefs, fieldOffsets, macroExprDefs: PROP_SKIP.has(pf.name) ? null : macroExprDefs, macroFnDefs: PROP_SKIP.has(pf.name) ? null : macroFnDefs, pureFns, recordGlobals, recordArrays, bitfieldWidths });
+        const emitter = new Emitter({ decls: pf.decls, lineOf: pf.lineOf, source: fs.readFileSync(pf.file, 'utf8'), fileName: `${pf.name}.c`, extraRecords: pf.recordDefs, compileCwd: compileCwdFor(pf.file), anonByLoc: pf.anonByLoc, externBoxed, enumValues: pf.enumValues, constNames, macroDefs, fieldOffsets, macroExprDefs: PROP_SKIP.has(pf.name) ? null : macroExprDefs, macroFnDefs: PROP_SKIP.has(pf.name) ? null : macroFnDefs, pureFns, recordGlobals, recordArrays, bitfieldWidths, stringHint: stringNameMap(baselineModule(`${pf.name}.js`)), baseline: baselineModule(`${pf.name}.js`) });
         const chunks = emitter.emitModule();
         const sha = crypto.createHash('sha256').update(fs.readFileSync(pf.file)).digest('hex');
         const out = assemble({ name: pf.name, srcRel: path.relative(repoRoot, pf.file), sha, emitter, chunks, prelude: loadPrelude(pf.name), crossImports: null });
@@ -1102,7 +1119,7 @@ function buildAll() {
       continue;
     }
     try {
-      const emitter = new Emitter({ decls: pf.decls, lineOf: pf.lineOf, source: fs.readFileSync(pf.file, 'utf8'), fileName: `${pf.name}.c`, extraRecords: pf.recordDefs, compileCwd: compileCwdFor(pf.file), anonByLoc: pf.anonByLoc, externBoxed, enumValues: pf.enumValues, constNames, macroDefs, fieldOffsets, macroExprDefs: PROP_SKIP.has(pf.name) ? null : macroExprDefs, macroFnDefs: PROP_SKIP.has(pf.name) ? null : macroFnDefs, pureFns, recordGlobals, recordArrays, bitfieldWidths });
+      const emitter = new Emitter({ decls: pf.decls, lineOf: pf.lineOf, source: fs.readFileSync(pf.file, 'utf8'), fileName: `${pf.name}.c`, extraRecords: pf.recordDefs, compileCwd: compileCwdFor(pf.file), anonByLoc: pf.anonByLoc, externBoxed, enumValues: pf.enumValues, constNames, macroDefs, fieldOffsets, macroExprDefs: PROP_SKIP.has(pf.name) ? null : macroExprDefs, macroFnDefs: PROP_SKIP.has(pf.name) ? null : macroFnDefs, pureFns, recordGlobals, recordArrays, bitfieldWidths, stringHint: stringNameMap(baselineModule(`${pf.name}.js`)), baseline: baselineModule(`${pf.name}.js`) });
       const chunks = emitter.emitModule();
       // cross-file imports: referenced but not declared here. decl.js must
       // stay a leaf (it is the globals hub in a giant import cycle); its one
