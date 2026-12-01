@@ -92,6 +92,12 @@ Kit: `upstream/phase2` @ 65d5469, merged on branch `phase2`. Our Phase I checkpo
   branch, conduct mark) + replay-from-launch restore in session.mjs (≈280 ms + 1.35 ms/key).
   `tools/phase2/undo-check.mjs` passes on 5 sessions. Still to do: `#conduct` "You have used undo"
   line (needs C), fast restore for the 10 performance points.
+- 004-linux-dev-urandom.patch: the judge's reference is a Linux build ("strong PRNG seed from
+  /dev/urandom" on the kit example's #version screen); our macOS recorder says /dev/random, so 3
+  local corpus sessions that show #version now differ on that one line (expected).
+- Extension host P0-P3 + P5 (agent, sequential): example Quendor segment rng 2557/2557; both
+  example Livesnaps export with 0 diffs; run-example passes all four segments up to banner rows.
+  Regenerate C changes with `node tools/phase2/regen.mjs --patch <name> [--add file]`.
 
 ## Spec indexes
 

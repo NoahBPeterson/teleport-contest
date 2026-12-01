@@ -109,7 +109,7 @@ const __s_error_sending_data_to_pbcopy = cptr.lit("Error sending data to pbcopy"
 const __s_error_finishing_pbcopy = cptr.lit("Error finishing pbcopy");
 const __s_s_s_d = cptr.lit("%s: %s (%d)\n");
 const __s_nethack_seed = cptr.lit("NETHACK_SEED");
-const __s_dev_random = cptr.lit("/dev/random");
+const __s_dev_urandom = cptr.lit("/dev/urandom");
 const __s_r = cptr.lit("r");
 const __s_sys_random_seed = cptr.lit("sys_random_seed");
 const __s_falling_back_to_weak_seed = cptr.lit("falling back to weak seed");
@@ -776,7 +776,7 @@ export function sys_random_seed() {
     let no_seed = 1;
     let fptr;
 
-    fptr = fopen(__s_dev_random, __s_r);
+    fptr = fopen(__s_dev_urandom, __s_r);
     if (fptr) {
         fread(seed, 8n, 1n, fptr);
         has_strong_rngseed.v = 1;  /* decl.c */
