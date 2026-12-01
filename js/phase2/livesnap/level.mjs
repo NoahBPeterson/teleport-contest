@@ -17,7 +17,8 @@ export function currentLedger({ cs }) {
 }
 
 /** Everything of a level document but format/partId/schemaVersion/ruleset, entities and ordering. */
-export function levelDocument({ cs }, ledger) {
+export function levelDocument(ctx, ledger) {
+    const { cs } = ctx;
     const { decl: { u, svl, svm, svr, svd, svu, svn, gd, gn, gm, sve }, FLD } = cs;
     const levelId = `level:${ledger}`;
     const level = cs.at(svl, FLD.instance_globals_saved_l_level);
@@ -41,7 +42,8 @@ export function levelDocument({ cs }, ledger) {
         rooms: Object.fromEntries(rooms.map((r) => [r.id, r])),
         roomOrder: rooms.map((r) => r.id),
         exclusions: exclusionZones(cs, cs.ptr(sve)),
-        heroTrack: heroTrack(cs),
+        // the trail is the hero's on the current level; NetHack keeps none for another level
+        heroTrack: ledger === (ctx.currentLedger ?? currentLedger(ctx)) ? heroTrack(cs) : { capacity: 100, count: 0, nextIndex: 0, slots: Array.from({ length: 100 }, () => [0, 0]) },
         waterLevel: waterLevel(cs),
         // NetHack 5.0 special levels keep no level-local script state.
         specialState: { kind: 'none', data: {} },

@@ -27,6 +27,7 @@ export function monsterId(cs, mon) { return `monster:${cs.u32(mon, cs.FLD.monst_
  */
 export function monsterKey(cs, pm) {
     const { NHC, FLD } = cs;
+    if (pm >= NHC.NUMMONS) return cs.moduleKey('monsters', pm);
     if (pm === NHC.PM_ALIGNED_CLERIC) return 'priest (aligned cleric)';
     if (pm === NHC.PM_CLERIC) return 'priest (player role)';
     const p = cs.permonst(pm);
@@ -369,9 +370,9 @@ function keyIndex(cs, kind, count, keyOf, key) {
 }
 
 /** mons[] index of a monster key (inverse of monsterKey). */
-export const monsterIndex = (cs, key) => keyIndex(cs, 'monster', cs.NHC.NUMMONS, monsterKey, key);
+export const monsterIndex = (cs, key) => keyIndex(cs, 'monster', cs.numMonsters, monsterKey, key);
 /** objects[] index of an object key (inverse of objects.mjs objectKey). */
-export const objectIndex = (cs, key) => keyIndex(cs, 'object', cs.NHC.NUM_OBJECTS, objectKey, key);
+export const objectIndex = (cs, key) => keyIndex(cs, 'object', cs.numObjects, objectKey, key);
 /** C aligntyp of an alignment key (inverse of alignmentKey). */
 export const alignmentValue = (key) => ({ lawful: 1, neutral: 0, chaotic: -1, unaligned: -128 })[key];
 /**

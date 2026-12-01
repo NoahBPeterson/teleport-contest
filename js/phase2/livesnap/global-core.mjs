@@ -610,7 +610,7 @@ const setCoord = (cs, p, off, [x, y]) => { cs.setI16(p, off, x); cs.setI16(p, of
 const idNumber = (id) => (id ? Number(id.split(':').pop()) : 0);
 /** The index i < n whose key keyOf(i) is `key`. */
 const indexOf = (n, keyOf, key) => Array.from({ length: n }, (_, i) => keyOf(i)).indexOf(key);
-const speciesIndex = (cs, key) => (key == null ? cs.NHC.NON_PM : indexOf(cs.NHC.NUMMONS, (i) => monsterKey(cs, i), key));
+const speciesIndex = (cs, key) => (key == null ? cs.NHC.NON_PM : indexOf(cs.numMonsters, (i) => monsterKey(cs, i), key));
 const burdenIndex = (cs, key) => indexOf(6, (i) => burdenKey(cs, i), key);
 
 /** Restore everything of global-core's sections but the RNG from ctx.parts.global. */

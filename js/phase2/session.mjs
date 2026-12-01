@@ -13,6 +13,7 @@ import { takeModsOption } from './mods-option.mjs';
 import { UndoHistory, UNDO_MARK } from './undo.mjs';
 import { exportLivesnap } from './livesnap/export.mjs';
 import { importConfig, bootRc, restoreRecord } from './livesnap/import.mjs';
+import { recordModuleIds, restoreModuleRecords, withNativeBranchName } from './livesnap/modules.mjs';
 import { listModules } from './ext/loader.mjs';
 import { ExtensionHost } from './ext/host.mjs';
 
@@ -52,6 +53,9 @@ export class GameSession {
         const playConfig = importConfig(record, config);
         const session = new GameSession(playConfig, context.storage || null);
         session.importRecord = record;
+        // The record's modules, and only they, are enabled (FIELDS.md 4.1.1).
+        const ids = recordModuleIds(record);
+        session.extensions.enabled = session.extensions.modules.map((m) => ids.includes(m.id));
         const obs = await session._startEngine();
         return { session, observation: session.history.begin(obs) };
     }
@@ -111,7 +115,9 @@ export class GameSession {
         // overwrite the booted game with the record, then show it.
         for (let i = 0; i < 8 && this._phase() !== 'command'; i++) await this.engine.step(0x1b);
         if (this._phase() !== 'command') throw new Error('importLivesnap: the boot did not reach a command prompt');
-        await restoreRecord(this, this.importRecord);
+        restoreModuleRecords(this, this.importRecord); // module state and map descriptions (livesnap/modules.mjs)
+        // the record keeps the replaced branch under its native name
+        await withNativeBranchName(this, () => restoreRecord(this, this.importRecord));
         const obs = this._observe(this.engine.takeFrame());
         return { ...obs, rng: [], animationFrames: [] };
     }

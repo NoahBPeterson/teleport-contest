@@ -60,9 +60,14 @@ export function importConfig(record, config) {
     // Modules the record enabled must be configured, in order, with the same bytes.
     const enabled = record.config.jsModules ?? [];
     const configured = config.jsModules ?? [];
+    // The record's modules must be configured, in the same order, with the same files.
+    const sameFiles = (a, b) => Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v);
+    let last = -1;
     for (const m of enabled) {
-        const c = configured.find((x) => x.id === m.id);
-        if (!c || JSON.stringify(c) !== JSON.stringify(m)) throw new Error(`importLivesnap: module ${m.id} is not configured as the record has it`);
+        const i = configured.findIndex((x) => x.id === m.id), c = configured[i];
+        if (!c || c.entry !== m.entry || !sameFiles(c.files ?? {}, m.files ?? {}) || i < last)
+            throw new Error(`importLivesnap: module ${m.id} is not configured as the record has it`);
+        last = i;
     }
     return config;
 }

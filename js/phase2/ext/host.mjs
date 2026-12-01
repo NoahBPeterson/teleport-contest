@@ -38,6 +38,7 @@ export class ExtensionHost {
      */
     constructor(graph, listing) {
         this.graph = graph;
+        graph.extHost = this; // Livesnap names module types through it (livesnap/c-state.mjs)
         this.modules = listing.modules;
         this.enabled = [...listing.enabled]; // the selection; the selector may change it
         this.loaded = [];                    // enabled modules, once imported: {listing, ns, state, definition}
@@ -109,13 +110,15 @@ export class ExtensionHost {
             yield* this.cmods.display.flush_screen(1); // C has no such flush, having no listeners
             return 0;
         case NHC.EXT_LEVEL_LEAVE:
+            // the level the hero leaves: level_travel's `from` (u.uz0 is already the new one there)
+            this.travelFrom = { dnum: cptr.ldI16o(w.d.u, FLD.you_uz), dlevel: cptr.ldI16o(w.d.u, FLD.you_uz + FLD.d_level_dlevel) };
             yield* this.dispatch('level_leave', undefined);
             this.reflections.clear(); // transient overlays end with the level
             return 0;
         case NHC.EXT_LEVEL_TRAVEL: {
             const u = w.d.u, at = (off) => ({ dnum: cptr.ldI16o(u, off), dlevel: cptr.ldI16o(u, off + FLD.d_level_dlevel) });
             const [x, y] = w.heroAt();
-            yield* this.dispatch('level_travel', { from: at(FLD.you_uz0), to: { ...at(FLD.you_uz), x, y }, new_level: a !== 0 });
+            yield* this.dispatch('level_travel', { from: this.travelFrom ?? at(FLD.you_uz0), to: { ...at(FLD.you_uz), x, y }, new_level: a !== 0 });
             return 0;
         }
         case NHC.EXT_LIFESAVE: return (yield* this.dispatch('monster_lifesave', w.monView(p))) === true ? 1 : 0;
@@ -220,9 +223,7 @@ export class ExtensionHost {
         if (!this.branch) return;
         const { cptr, FLD, decl: { svd } } = this.graph;
         const topology = FLD.instance_globals_saved_d_dungeon_topology;
-        const dnum = cptr.ldI16o(svd, topology + FLD.dgn_topology_d_sokoban_dnum);
-        // svd.dungeons[dnum].dname: char[24], the first member of both structs
-        cptr.writeStr(cptr.add(svd, dnum * FLD.sizeof_dungeon), this.branch.displayName.slice(0, 23));
+        const dnum = this.renameBranch(this.branch.displayName);
         const end = topology + FLD.dgn_topology_d_sokoend_level;
         cptr.stI16o(svd, end, dnum);
         cptr.stI16o(svd, end + FLD.d_level_dlevel, 1); // the top level: base 1
@@ -246,6 +247,14 @@ export class ExtensionHost {
         }
     }
 
+    /** Name the replaced branch (svd.dungeons[sokoban_dnum].dname, char[24]); returns its dnum. */
+    renameBranch(name) {
+        const { cptr, FLD, decl: { svd } } = this.graph;
+        const dnum = cptr.ldI16o(svd, FLD.instance_globals_saved_d_dungeon_topology + FLD.dgn_topology_d_sokoban_dnum);
+        cptr.writeStr(cptr.add(svd, dnum * FLD.sizeof_dungeon), name.slice(0, 23)); // dname: the first member of both structs
+        return dnum;
+    }
+
     /** The map descriptions of one level (by ledger number). */
     levelDescriptions(ledger) {
         if (!this.descriptions.has(ledger)) this.descriptions.set(ledger, new Map());
@@ -260,7 +269,7 @@ export class ExtensionHost {
         else if (typeof glyph === 'string' && /^[!-~]$/.test(glyph)) char = glyph.charCodeAt(0);
         else if (glyph !== undefined) throw new TypeError(`api.des.map_description: bad glyph '${glyph}'`);
         if (color !== undefined && !(color in COLORS)) throw new TypeError(`api.des.map_description: bad color '${color}'`);
-        return { text, symidx, char, color: color === undefined ? -1 : COLORS[color] };
+        return { text, glyph, color, symidx, char, colorIndex: color === undefined ? -1 : COLORS[color] };
     }
 
     /**
@@ -312,7 +321,7 @@ export class ExtensionHost {
         if (!d) return 0;
         const sym = FLD.glyph_info_gm + FLD.glyph_map_sym;           // struct classic_representation { color, symidx }
         if (d.symidx >= 0) cptr.stI32o(info, sym + FLD.classic_representation_symidx, d.symidx);
-        if (d.color >= 0) cptr.stI32o(info, sym, d.color);
+        if (d.colorIndex >= 0) cptr.stI32o(info, sym, d.colorIndex);
         const ch = d.symidx >= 0 ? cptr.ld1uo(this.cmods.decl.gs, FLD.instance_globals_s_showsyms + d.symidx) : d.char;
         if (ch >= 0) cptr.stI32o(info, FLD.glyph_info_ttychar, ch);
         return 1;

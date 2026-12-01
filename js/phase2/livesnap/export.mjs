@@ -28,6 +28,9 @@ import { levelDocument, currentLedger, savedLedgers, withLevelLoaded } from './l
 import * as dungeon from './dungeon.mjs';
 import * as presentationModule from './presentation.mjs';
 import { presentationDocument } from './presentation.mjs';
+import { objectKey } from './objects.mjs';
+import { monsterKey } from './monsters.mjs';
+import { withNativeBranchName, addModuleRecords } from './modules.mjs';
 
 /** Every section module; each lists the C modules it calls into as C_MODULES. */
 const SECTIONS = [core, hero, entities, objects, monsters, levelModule, dungeon, presentationModule];
@@ -44,10 +47,19 @@ const PRESENTATION_FORMAT = 'nethack-livesnap-presentation-1';
  * @param {import('../session.mjs').GameSession} session
  */
 export async function exportLivesnap(session) {
+    // Extension modules: the branch keeps its native name; their records are added last (modules.mjs).
+    return withNativeBranchName(session, async () => {
+        const { record, cs } = await exportGame(session);
+        return addModuleRecords(session, record, { object: (i) => objectKey(cs, i), monster: (i) => monsterKey(cs, i) });
+    });
+}
+
+async function exportGame(session) {
     const cs = await CState.open(session.graph, [...new Set(SECTIONS.flatMap((m) => m.C_MODULES ?? []))]);
     const ctx = { cs, session };
 
     const ledger = currentLedger(ctx);
+    ctx.currentLedger = ledger; // the hero's level, while inactive ones are loaded in turn
     const levelId = `level:${ledger}`;
     const levelPart = (n) => ({
         format: LEVEL_FORMAT, partId: `level:${n}`, schemaVersion: 1, ruleset: RULESET,
@@ -109,7 +121,7 @@ export async function exportLivesnap(session) {
         extensions: {},
     };
 
-    return {
+    return { cs, record: {
         format: 'mazes-phase2-session-3',
         config: recordConfig(session.config),
         settings: { historyEnabled: session.undoEnabled() },
@@ -119,7 +131,7 @@ export async function exportLivesnap(session) {
             manifest,
             parts: { global, ...levels, presentation },
         },
-    };
+    } };
 }
 
 /**

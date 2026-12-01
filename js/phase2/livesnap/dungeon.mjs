@@ -203,7 +203,7 @@ function eggKnowledge(cs, mvitals) {
 /** An mvitals[] array (svm.mvitals or the tutorial's saved copy) as MonsterVitality records. */
 function monsterVitality(cs, mvitals) {
     const { FLD } = cs, out = {};
-    for (let pm = 0; pm < cs.NHC.NUMMONS; pm++) {
+    for (let pm = 0; pm < cs.numMonsters; pm++) {
         const mv = cs.elem(mvitals, pm, 4), flags = cs.u8(mv, FLD.mvitals_mvflags);
         out[monsterKey(cs, pm)] = {
             born: cs.u8(mv, 0), died: cs.u8(mv, FLD.mvitals_died),
@@ -217,7 +217,7 @@ function monsterVitality(cs, mvitals) {
 export function knowledgeState({ cs }) {
     const { FLD, NHC, decl: { svd, svm } } = cs;
     const objectTypeKnowledge = {};
-    for (let otyp = 0; otyp < NHC.NUM_OBJECTS; otyp++) {
+    for (let otyp = 0; otyp < cs.numObjects; otyp++) {
         if (!cs.objectName(otyp)) continue; // an appearance-only slot is not an object type
         const oc = cs.objclass(otyp);
         // oc_{sell,buy}_{min,max}seen; never-seen is the reversed sentinel min ~0UL > max 0 (shk.c)
@@ -347,7 +347,7 @@ export function staticOverlays({ cs }) {
         .map((f) => ({ id: `fruit:${cs.i32(f, FLD.fruit_fid)}`, name: cs.cstr(f) }));
 
     const objectDefinitions = {}, appearanceDefinitions = {};
-    for (let otyp = 0; otyp < NHC.NUM_OBJECTS; otyp++) {
+    for (let otyp = 0; otyp < cs.numObjects; otyp++) {
         const oc = cs.objclass(otyp), color = cs.u8(oc, FLD.objclass_oc_color);
         const describedBy = cs.i16(oc, FLD.objclass_oc_descr_idx); // repointed by the appearance shuffles
         const overlay = {
@@ -470,8 +470,8 @@ export function tutorialState(ctx) {
 export function restoreDungeon(ctx) {
     const { cs, parts: { global: g } } = ctx;
     const keys = { objects: new Map(), monsters: new Map() }; // ruleset key -> otyp / pm
-    for (let otyp = 0; otyp < cs.NHC.NUM_OBJECTS; otyp++) keys.objects.set(objectKey(cs, otyp), otyp);
-    for (let pm = 0; pm < cs.NHC.NUMMONS; pm++) keys.monsters.set(monsterKey(cs, pm), pm);
+    for (let otyp = 0; otyp < cs.numObjects; otyp++) keys.objects.set(objectKey(cs, otyp), otyp);
+    for (let pm = 0; pm < cs.numMonsters; pm++) keys.monsters.set(monsterKey(cs, pm), pm);
     restoreLayout(cs, g.dungeon, g.knowledge.levelOverview ?? {});
     restoreKnowledge(cs, keys, g.knowledge, g.staticOverlays);
     restoreProgress(cs, keys, g.progress, g.knowledge.eggKnowledge);

@@ -166,7 +166,7 @@ export function runtimeOps(host) {
         step: (mid, x, y) => job(function* () {
             const { cptr, FLD, NHC, c } = w();
             const m = w().monByMid(mid);
-            if (!m || cptr.ld1uo(m, FLD.monst_wormno) || cptr.ldBits(cptr.add(m, FLD.monst_mtrapped), 2, 1, 0)) return false;
+            if (!m || cptr.ldBits(cptr.add(m, FLD.monst_wormno), 1, 5, 0) || cptr.ldBits(cptr.add(m, FLD.monst_mtrapped), 2, 1, 0)) return false;
             const mx = cptr.ldI16o(m, FLD.monst_mx), my = cptr.ldI16o(m, FLD.monst_my);
             const isDoor = (px, py) => cptr.ld1so(w().rm(px, py), FLD.rm_typ) === NHC.DOOR;
             let best = (mx - x) ** 2 + (my - y) ** 2, to = null;
@@ -189,7 +189,7 @@ export function runtimeOps(host) {
         shove: (mid, x, y) => job(function* () {
             const { cptr, FLD, c } = w();
             const m = w().monByMid(mid);
-            if (!m || !w().onMap(x, y) || cptr.ld1uo(m, FLD.monst_wormno) || cptr.ldBits(cptr.add(m, FLD.monst_mtrapped), 2, 1, 0)) return false;
+            if (!m || !w().onMap(x, y) || cptr.ldBits(cptr.add(m, FLD.monst_wormno), 1, 5, 0) || cptr.ldBits(cptr.add(m, FLD.monst_mtrapped), 2, 1, 0)) return false;
             const [hx, hy] = w().heroAt();
             if ((x === hx && y === hy) || (x === cptr.ldI16o(m, FLD.monst_mx) && y === cptr.ldI16o(m, FLD.monst_my))) return false;
             if (!(yield* c.teleport.goodpos(x, y, m, 0))) return false;

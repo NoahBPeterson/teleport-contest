@@ -6,9 +6,9 @@
 // the screen showed (one animation frame each, 0 RNG, 0 turns); then the
 // map data moves at once, the walls are re-joined and the screen redrawn.
 //
-// What moves: terrain, objects, monsters, the hero, traps, doors, rooms that
-// lie inside a rectangle, and map descriptions. Not yet: stairs, engravings,
-// exclusion zones and ice timers (none lie in Quendor's Mirror Box groove),
+// What moves: terrain, objects, monsters, the hero, traps, doors, exclusion
+// zones and map descriptions. Not yet: rooms, stairs, engravings and ice
+// timers (none lie in Quendor's Mirror Box groove),
 // and the split_* refusals.
 
 const COLNO = 80, ROWNO = 21;
@@ -150,7 +150,11 @@ function commit(host, moves, { width, height }) {
     }
     // the hero
     const [hx, hy] = w.heroAt(), heroTo = dest(hx, hy);
-    if (heroTo) { cptr.stI16o(d.u, 0, heroTo[0]); cptr.stI16o(d.u, FLD.you_uy, heroTo[1]); }
+    if (heroTo) {
+        // carried along: the previous square moves too (u.ux0, u.uy0); the trail stays
+        for (const off of [0, FLD.you_ux0]) cptr.stI16o(d.u, off, heroTo[0]);
+        for (const off of [FLD.you_uy, FLD.you_uy0]) cptr.stI16o(d.u, off, heroTo[1]);
+    }
     // traps (gf.ftrap) and doors (svd.doors[0 .. gd.doorindex))
     for (let t = cptr.ldPtro(d.gf, 0); t; t = cptr.ldPtro(t, 0)) {
         const to = dest(cptr.ldI16o(t, FLD.trap_tx), cptr.ldI16o(t, FLD.trap_ty));
@@ -161,6 +165,36 @@ function commit(host, moves, { width, height }) {
         const at = i * FLD.sizeof_coord, to = dest(cptr.ld1uo(doors, at), cptr.ld1uo(doors, at + 1)); // coord { xint8 x, y }
         if (to) { cptr.st1o(doors, at, to[0]); cptr.st1o(doors, at + 1, to[1]); }
     }
+    // exclusion zones (sve.exclusion_zones): each zone's squares go where they move, saved as
+    // one zone per row run, the zones in chain order, rows top to bottom
+    const zones = [];
+    for (let z = cptr.ldPtro(d.sve, 0); z; z = cptr.ldPtro(z, FLD.exclusion_zone_next)) {
+        const [lx, ly, hx, hy] = ['lx', 'ly', 'hx', 'hy'].map((k) => cptr.ldI16o(z, FLD[`exclusion_zone_${k}`]));
+        const rows = new Map();
+        for (let y = ly; y <= hy; y++) for (let x = lx; x <= hx; x++) {
+            const [tx, ty] = dest(x, y) ?? [x, y];
+            if (!rows.has(ty)) rows.set(ty, []);
+            rows.get(ty).push(tx);
+        }
+        for (const y of [...rows.keys()].sort((a, b) => a - b)) {
+            const xs = rows.get(y).sort((a, b) => a - b);
+            for (let i = 0; i < xs.length;) {
+                let j = i;
+                while (j + 1 < xs.length && xs[j + 1] === xs[j] + 1) j++;
+                zones.push([cptr.ldI16o(z, 0), xs[i], y, xs[j], y]);
+                i = j + 1;
+            }
+        }
+    }
+    let next = null;
+    for (const [type, lx, ly, hx, hy] of zones.reverse()) {
+        const z = cptr.alloc(FLD.exclusion_zone_next + 8);
+        cptr.stI16o(z, 0, type);
+        [lx, ly, hx, hy].forEach((v, i) => cptr.stI16o(z, FLD[`exclusion_zone_${['lx', 'ly', 'hx', 'hy'][i]}`], v));
+        cptr.stPtro(z, FLD.exclusion_zone_next, next);
+        next = z;
+    }
+    cptr.stPtro(d.sve, 0, next);
     // map descriptions of this level
     const ledger = w.c.dungeon.ledger_no(cptr.add(d.u, FLD.you_uz));
     const descs = host.descriptions.get(ledger);

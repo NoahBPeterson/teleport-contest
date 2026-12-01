@@ -340,8 +340,8 @@ export function restoreHero(ctx, saved = null) {
         cs.setI16(u, off + FLD.d_level_dlevel, ledger && cs.run(cs.c.dungeon.ledger_to_dlev(ledger)));
     };
     const target = (map, ref) => (ref ? map.get(ref.$ref.split('/').pop()) : null);
-    const species = (key) => (key == null ? NHC.NON_PM : indexOfKey(NHC.NUMMONS, (pm) => monsterKey(cs, pm), key));
-    const otyp = (key) => indexOfKey(NHC.NUM_OBJECTS, (o) => objectKey(cs, o), key);
+    const species = (key) => (key == null ? NHC.NON_PM : indexOfKey(cs.numMonsters, (pm) => monsterKey(cs, pm), key));
+    const otyp = (key) => indexOfKey(cs.numObjects, (o) => objectKey(cs, o), key);
 
     for (const field of heroFields(FLD)) writeField(cs, u, field, getPath(hero, field[0]) ?? 0);
 

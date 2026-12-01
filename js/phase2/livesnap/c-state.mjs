@@ -42,6 +42,17 @@ export class CState {
         this.mons = c.monst.mons;
         this.objects = c.objects.objects;
         this.obj_descr = c.objects.obj_descr;
+        // Extension module types follow the native ones (js/phase2/ext/content.mjs);
+        // a record names them by `mod:<content id>` (FIELDS.md 4.1.1 "Added types").
+        const types = graph.extHost?.types;
+        this.numObjects = this.NHC.NUM_OBJECTS + (types?.objects.size ?? 0);
+        this.numMonsters = this.NHC.NUMMONS + (types?.monsters.size ?? 0);
+        /** The native type a module object type is like (its record shape); a native type itself. */
+        this.baseType = (otyp) => (otyp >= this.NHC.NUM_OBJECTS ? types.likeOtyp[otyp - this.NHC.NUM_OBJECTS] : otyp);
+        this.moduleKey = (table, index) => {
+            for (const [id, t] of types?.[table] ?? []) if (t.index === index) return `mod:${id}`;
+            return null;
+        };
     }
 
     // ---- scalars: (struct pointer, field offset) ----------------------------

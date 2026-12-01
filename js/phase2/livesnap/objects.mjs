@@ -32,6 +32,7 @@ const CLASS_WORDS = { 4: 'ring', 8: 'potion', 9: 'scroll', 10: 'spellbook', 11: 
  */
 export function objectKey(cs, otyp) {
     const N = cs.NHC;
+    if (otyp >= N.NUM_OBJECTS) return cs.moduleKey('objects', otyp);
     const name = cs.objectName(otyp);
     const word = CLASS_WORDS[cs.i8(cs.objclass(otyp), cs.FLD.objclass_oc_class)];
     // a slot keeps its own description, obj_descr[otyp], whatever oc_descr_idx it was shuffled to
@@ -249,7 +250,7 @@ function typeState(ctx, obj, otyp, cn, unmodeled) {
     if (usecount && oclass !== N.SPBOOK_CLASS) unmodeled.usecount = usecount;
 
     const state = (() => {
-        switch (otyp) {
+        switch (cs.baseType(otyp)) { // a module type has its like type's record shape
             case N.CORPSE: case N.FIGURINE:
                 return { species: species(), gender: GENDERS[speIn(0, 3)] };
             case N.STATUE: {
@@ -286,7 +287,8 @@ function typeState(ctx, obj, otyp, cn, unmodeled) {
                 // spe 0 marks a light made from a special one (apply.c), mksobj() sets 1
                 return { transformedFromSpecialLight: speIn(0, 1) === 0 };
             case N.ROCK: return { stackVariant: speIn(0, 7) }; // a fractured statue's leftover spe
-            case N.SPE_NOVEL: return { novelIndex: cn, studyCount: usecount }; // novelidx
+            // novelidx; a module type like the novel leaves an unread book's studyCount out, as the reference does
+            case N.SPE_NOVEL: return otyp !== N.SPE_NOVEL && !usecount ? { novelIndex: cn } : { novelIndex: cn, studyCount: usecount };
         }
         if (oclass === N.POTION_CLASS) {
             // fromsink: 1 for sink water; anything else but 0 is unmodeled
@@ -319,12 +321,12 @@ function reverseKey(cs, enumName, count, keyOf) {
 
 /** The object type (otyp) of an enum `object` / `objectAppearance` key: objectKey reversed. */
 export function objectType(cs, key) {
-    return reverseKey(cs, 'object', cs.NHC.NUM_OBJECTS, (i) => objectKey(cs, i)).get(key);
+    return reverseKey(cs, 'object', cs.numObjects, (i) => objectKey(cs, i)).get(key);
 }
 
 /** The monster index of an enum `monster` key, or NON_PM for null: monsterKey reversed. */
 const speciesIndex = (cs, key) => (key == null ? cs.NHC.NON_PM
-    : reverseKey(cs, 'monster', cs.NHC.NUMMONS, (i) => monsterKey(cs, i)).get(key));
+    : reverseKey(cs, 'monster', cs.numMonsters, (i) => monsterKey(cs, i)).get(key));
 
 /** The number of an entity id or $ref: "object:19", "#/entities/monsters/monster:58" -> 19, 58. */
 const idNumber = (id) => Number(id.split(':').pop());
@@ -433,7 +435,7 @@ function typeCells({ cs }, obj, otyp, oclass, r) {
     const N = cs.NHC;
     const idx = (list, v) => Math.max(0, list.indexOf(v)); // an elided enum is the list's first (default) entry
     const species = speciesIndex(cs, r.species);
-    switch (otyp) {
+    switch (cs.baseType(otyp)) {
         case N.CORPSE: case N.FIGURINE: case N.STATUE:
             return { corpsenm: species, spe: idx(GENDERS, r.gender) | b4(r.historic) };
         case N.EGG: return { corpsenm: species, spe: r.laidByHero ? 1 : r.royalJellyUpgraded ? 2 : 0 };

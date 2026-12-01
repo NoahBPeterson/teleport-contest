@@ -29,6 +29,7 @@ async function loadModules(cfg) {
     if (!cfg.jsModules) return cfg;
     const mods = [];
     for (const m of cfg.jsModules) {
+        if (m.files) { mods.push(m); continue; } // a record's config already holds the files
         const dir = join('phase2', m.source);
         const files = {};
         const walk = async (d, rel) => {

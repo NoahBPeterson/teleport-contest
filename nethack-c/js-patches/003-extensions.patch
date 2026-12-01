@@ -646,3 +646,16 @@
  
      if (obj->oclass == WAND_CLASS)
          return do_break_wand(obj);
+--- a/src/insight.c
++++ b/src/insight.c
+@@ -2473,6 +2473,10 @@
+            but that's not true in the general case */
+         livelog_printf(achieve_msg[achidx].llflag, "%s %s",
+                        achieve_msg[achidx].msg, OBJ_NAME(objects[otyp]));
++    } else if (absidx == ACH_SOKO) {
++        /* Phase II: the branch by its shown name ("entered Quendor") */
++        livelog_printf(achieve_msg[absidx].llflag, "entered %s",
++                       svd.dungeons[sokoban_dnum].dname);
+     } else {
+         livelog_printf(achieve_msg[absidx].llflag, "%s",
+                        achieve_msg[absidx].msg);
