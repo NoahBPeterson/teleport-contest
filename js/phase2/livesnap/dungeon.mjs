@@ -309,11 +309,11 @@ export function progressState({ cs }) {
 
     const { artiexist, artidisco } = artifactTables(cs);
     const artifacts = {}, artifactDiscoveryOrder = [];
-    for (let a = 1; a <= NHC.NROFARTIFACTS; a++) {
+    for (let a = 1; a <= cs.numArtifacts; a++) {
         const flags = cs.u16(artiexist, 4 * a);
-        artifacts[cs.cstr(cs.c.artifact.artiname(a))] = Object.fromEntries(ARTIFACT_FLAGS.map((name, i) => [name, !!((flags >> i) & 1)]));
+        artifacts[cs.artifactKey(a)] = Object.fromEntries(ARTIFACT_FLAGS.map((name, i) => [name, !!((flags >> i) & 1)]));
         const found = cs.i16(artidisco, 2 * (a - 1)); // artidisco[]: discovery order, 0 after the last
-        if (found) artifactDiscoveryOrder.push(cs.cstr(cs.c.artifact.artiname(found)));
+        if (found) artifactDiscoveryOrder.push(cs.artifactKey(found));
     }
 
     // svo.oracle_loc[0 .. oracle_cnt): file offsets, loaded on the first consultation (go.oracle_flg > 0)
@@ -745,7 +745,7 @@ function restoreProgress(cs, keys, p, eggs = {}) {
 
     const { artiexist, artidisco } = artifactTables(cs);
     const artifactNumber = new Map();
-    for (let a = 1; a <= NHC.NROFARTIFACTS; a++) artifactNumber.set(cs.cstr(cs.c.artifact.artiname(a)), a);
+    for (let a = 1; a <= cs.numArtifacts; a++) artifactNumber.set(cs.artifactKey(a), a);
     for (const [name, a] of artifactNumber) {
         const flags = p.artifacts[name] ?? {};
         cs.setI16(artiexist, 4 * a, ARTIFACT_FLAGS.reduce((v, f, i) => v | ((flags[f] ? 1 : 0) << i), 0));

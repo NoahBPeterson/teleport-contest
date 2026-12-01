@@ -10,11 +10,13 @@
 // Random generation, shuffles and genocide stop at the native counts, so a
 // module type never appears at random. Draws no random number.
 //
-// Artifacts (content.artifacts) are not built yet (plan P4).
+// Artifacts (content.artifacts) follow NetHack's own in artilist[]
+// (artifact.c ext_artifact_table, EXT_MAX_ARTI spare rows).
 
 import { refuse } from './loader.mjs';
 
-const MAX_OBJ = 32, MAX_PM = 32; // EXT_MAX_OBJ, EXT_MAX_PM in the C patch
+const MAX_OBJ = 32, MAX_PM = 32, MAX_ARTI = 8; // EXT_MAX_OBJ, EXT_MAX_PM, EXT_MAX_ARTI in the C patch
+const SPFX_NOGEN = 1n, SPFX_RESTR = 2n, A_NONE = -128, NO_COLOR = 8; // artifact.h, align.h, color.h
 
 // #defines the C tables use (monflag.h, monattk.h, color.h)
 const G_NOCORPSE = 0x10, G_GENO = 0x20, G_NOGEN = 0x200;
@@ -40,15 +42,15 @@ const nameOf = (spec) => spec.name ?? spec.id.slice(spec.id.indexOf(':') + 1).re
 /**
  * Build every loaded module's types into the C tables, objects first, then
  * monsters (API.md "Where types go").
- * @returns {{objects: Map, monsters: Map, likeOtyp: number[], likePm: number[]}}
- *   objects/monsters map a module id to {index, name, spec}
+ * @returns {{objects: Map, monsters: Map, artifacts: Map, likeOtyp: number[], likePm: number[]}}
+ *   objects/monsters/artifacts map a module id to {index, name, spec, owner};
+ *   byIndex the same entries by their table index
  */
 export function buildTypes(graph, c, loaded) {
     const { cptr, FLD, NHC } = graph;
-    const types = { objects: new Map(), monsters: new Map(), likeOtyp: [], likePm: [] };
+    const types = { objects: new Map(), monsters: new Map(), artifacts: new Map(), likeOtyp: [], likePm: [], byIndex: new Map() };
+    const add = (table, entry) => { types[table].set(entry.spec.id, entry); types.byIndex.set(`${table}:${entry.index}`, entry); };
     const objRow = (i) => cptr.add(c.objects.objects, i * FLD.sizeof_objclass);
-    // obj_descr[i].oc_name: types are built before init_objects() sets oc_name_idx (= i)
-    const objName = (i) => { const p = cptr.ldPtr(cptr.add(c.objects.obj_descr, i * FLD.sizeof_objdescr)); return p ? cptr.cstr(p) : ''; };
     const monRow = (i) => cptr.add(c.monst.mons, i * FLD.sizeof_permonst);
     const monName = (i) => { const p = cptr.ldPtro(monRow(i), NHC.NEUTRAL * 8); return p ? cptr.cstr(p) : ''; };
     const materials = Array.from({ length: 22 }, (_, i) => { const p = cptr.ldPtro(c.decl.materialnm, i * 8); return p ? cptr.cstr(p) : ''; });
@@ -63,7 +65,7 @@ export function buildTypes(graph, c, loaded) {
         };
         for (const spec of content.objects ?? []) {
             own(spec);
-            const like = findObject(spec.like);
+            const like = findObjectType(graph, c, spec.like);
             if (like < 0) throw refuse(id, `${spec.id}: no object type like '${spec.like}'`);
             const cls = cptr.ld1so(objRow(like), FLD.objclass_oc_class);
             if ((cls === NHC.SPBOOK_CLASS && like !== NHC.SPE_NOVEL) || cls === NHC.COIN_CLASS || cls === NHC.VENOM_CLASS
@@ -95,7 +97,7 @@ export function buildTypes(graph, c, loaded) {
             cptr.stPtro(descr, 0, cptr.lit(name));                     // oc_name
             cptr.stPtro(descr, FLD.objdescr_oc_descr, null);
             types.likeOtyp.push(like);
-            types.objects.set(spec.id, { index: idx, name, spec, isBox });
+            add('objects', { index: idx, name, spec, isBox, like, owner: mod });
         }
         for (const spec of content.monsters ?? []) {
             own(spec);
@@ -155,19 +157,46 @@ export function buildTypes(graph, c, loaded) {
             // mvitals[idx].mvflags = geno & G_NOCORPSE, as newgame() does for native types
             cptr.st1o(c.decl.svm, FLD.instance_globals_saved_m_mvitals + idx * FLD.sizeof_mvitals + FLD.mvitals_mvflags, geno & G_NOCORPSE);
             types.likePm.push(like);
-            types.monsters.set(spec.id, { index: idx, name, spec });
+            add('monsters', { index: idx, name, spec, owner: mod });
+        }
+        // Artifacts (API.md "content.artifacts"): written over artilist's
+        // terminator; the zero row after the last ends the list again.
+        for (const spec of content.artifacts ?? []) {
+            own(spec);
+            const object = types.objects.get(spec.object);
+            if (object?.owner !== mod) throw refuse(id, `${spec.id}: object '${spec.object}' is not one of its types`);
+            if (types.artifacts.size >= MAX_ARTI) throw refuse(id, 'too many artifacts');
+            const idx = NHC.NROFARTIFACTS + 1 + types.artifacts.size;
+            const row = cptr.add(c.artifact.ext_artifact_table(0), idx * FLD.sizeof_artifact);
+            cptr.stI16o(row, 0, object.index);                          // otyp
+            cptr.stPtro(row, FLD.artifact_name, cptr.lit(spec.name));
+            cptr.stU64o(row, FLD.artifact_spfx, SPFX_NOGEN | SPFX_RESTR);
+            cptr.st1o(row, FLD.artifact_alignment, A_NONE);
+            cptr.stI16o(row, FLD.artifact_role, NHC.NON_PM);
+            cptr.stI16o(row, FLD.artifact_race, NHC.NON_PM);
+            cptr.stI64o(row, FLD.artifact_cost, BigInt(spec.cost ?? cptr.ldI16o(objRow(object.index), FLD.objclass_oc_cost)));
+            cptr.st1o(row, FLD.artifact_acolor, NO_COLOR);
+            add('artifacts', { index: idx, name: spec.name, spec, owner: mod });
         }
     }
     return types;
 
-    /** An object type by the name the game prints: "large box", "novel", "wand of striking". */
-    function findObject(like) {
-        const m = /^(potion|scroll|wand|ring|spellbook|amulet) of (.+)$/.exec(like ?? '');
-        const cls = m && NHC[`${m[1] === 'spellbook' ? 'SPBOOK' : m[1].toUpperCase()}_CLASS`];
-        for (let i = 1; i < NHC.NUM_OBJECTS; i++) {
-            const name = objName(i);
-            if (m ? name === m[2] && cptr.ld1so(objRow(i), FLD.objclass_oc_class) === cls : name === like) return i;
-        }
-        return -1;
+}
+
+/**
+ * A native object type by the name the game prints: "large box", "novel",
+ * "wand of striking"; -1 if none (API.md "What `like` names").
+ */
+export function findObjectType(graph, c, name) {
+    const { cptr, FLD, NHC } = graph;
+    const row = (i) => cptr.add(c.objects.objects, i * FLD.sizeof_objclass);
+    // obj_descr[i].oc_name (types are built before init_objects() sets oc_name_idx)
+    const objName = (i) => { const p = cptr.ldPtr(cptr.add(c.objects.obj_descr, i * FLD.sizeof_objdescr)); return p ? cptr.cstr(p) : ''; };
+    const m = /^(potion|scroll|wand|ring|spellbook|amulet) of (.+)$/.exec(name ?? '');
+    const cls = m && NHC[`${m[1] === 'spellbook' ? 'SPBOOK' : m[1].toUpperCase()}_CLASS`];
+    for (let i = 1; i < NHC.NUM_OBJECTS; i++) {
+        const n = objName(i);
+        if (m ? n === m[2] && cptr.ld1so(row(i), FLD.objclass_oc_class) === cls : n === name) return i;
     }
+    return -1;
 }

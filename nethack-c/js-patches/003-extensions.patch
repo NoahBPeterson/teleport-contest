@@ -322,18 +322,20 @@
      /* 5.0: don't update map, status, or perm_invent during save/restore */
      if (_suppress_map_output())
          return;
-@@ -2693,6 +2695,50 @@
+@@ -2693,8 +2695,57 @@
      }
      glyphinfo->ttychar = gs.showsyms[glyphinfo->gm.sym.symidx];
      glyphinfo->glyph = glyph;
 +    /* Phase II: a module's map description drawn over the background */
 +    (void) ext_ask(EXT_MAP_GLYPH, x, y, (genericptr_t) glyphinfo);
-+}
+ }
 +
 +/* Phase II: NetHack's own tests (macros) for the extension host (extmod.h) */
 +int
 +ext_test(int which, int x, int y)
 +{
++    struct monst *mtmp;
+ 
 +    switch (which) {
 +    case EXT_T_CANSEE:
 +        return isok(x, y) && cansee(x, y);
@@ -346,6 +348,9 @@
 +        return Hallucination;
 +    case EXT_T_ACCESSIBLE:
 +        return isok(x, y) && ACCESSIBLE(levl[x][y].typ);
++    case EXT_T_SPOTMON: /* the monster standing at (x, y) */
++        mtmp = ext_m_at(x, y);
++        return mtmp && canspotmon(mtmp);
 +    }
 +    return 0;
 +}
@@ -370,12 +375,31 @@
 +{
 +    return otyp < NUM_OBJECTS ? otyp
 +                              : ext_ask(EXT_LIKE_OTYP, otyp, 0, (genericptr_t) 0);
- }
- 
++}
++
  /*
+  *  This must be the same order as used for buzz() in zap.c.
+  *  The zap_color_ and altar_color_ enums are in decl.h.
 --- a/src/pager.c
 +++ b/src/pager.c
-@@ -739,6 +739,7 @@
+@@ -561,6 +561,7 @@
+ waterbody_name(coordxy x, coordxy y)
+ {
+     static char pooltype[40];
++    const char *ext;
+     schar ltyp;
+     boolean hallucinate = Hallucination && !program_state.gameover;
+ 
+@@ -590,6 +591,8 @@
+             return "shallow sea";
+         } else if (Is_juiblex_level(&u.uz)) {
+             return "swamp";
++        } else if ((ext = ext_text(EXT_WATER_NAME, x * 256 + y, (const char *) 0))) {
++            return ext; /* Phase II: a module level's waterNames */
+         } else if (Role_if(PM_SAMURAI) && Is_qstart(&u.uz)) {
+             /* samurai quest home level has two isolated moat spots;
+                they sound silly if farlook describes them as such */
+@@ -739,6 +742,7 @@
          int amsk;
          aligntyp algn;
          short symidx = glyph_to_cmap(glyph);
@@ -383,7 +407,7 @@
  
          switch (symidx) {
          case S_altar:
-@@ -795,6 +796,9 @@
+@@ -795,6 +799,9 @@
              Strcpy(buf, defsyms[symidx].explanation);
              break;
          }
@@ -395,7 +419,7 @@
      }
 --- a/include/extmod.h
 +++ b/include/extmod.h
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,127 @@
 +/* NetHack 5.0	extmod.h */
 +/* Phase II JavaScript extension host (phase2/extensions/API.md).
 + *
@@ -438,12 +462,22 @@
 +    EXT_LIFESAVE,      /* 1 = a listener saves monster p */
 +    EXT_HERO_ATTACK,   /* 1 = refused (attack_monster, hero_attack_monster) */
 +    EXT_CHAT,          /* 1 = monster p spoke (one turn) */
-+    EXT_OBJECT_USED    /* s = how; 1 = handled, 2 = handled and used up */
++    EXT_OBJECT_USED,   /* s = how; 1 = handled, 2 = handled and used up */
++    EXT_HERO_CLIMB,    /* 1 = a listener took the '<' (one turn) */
++    EXT_LANDING,       /* deferred_goto(): an api.transfer's `at` landing */
++    EXT_PICK_LOCK,     /* p = the box or null (a door at a, b), s = the tool
++                        * (an obj pointer); 1 = refused */
++    EXT_PICKUP,        /* p = the inventory stack, a = how many were lifted */
++    EXT_MON_ACTION,    /* a = 0 before dochug(), 1 after; 1 = replaced */
++    EXT_MON_ATTACK_HERO, /* a = the attack slot (1-based); 1 = skipped */
++    EXT_MON_KILLED,    /* s = "hero" or "other" */
++    EXT_DOOR_MESSAGE   /* s = the door line; 1 = reworded (ext_text) */
 +};
 +
 +/* display.c ext_test(): NetHack's own tests, for the host's api views */
 +enum ext_test_id {
-+    EXT_T_CANSEE = 1, EXT_T_LIT, EXT_T_BLIND, EXT_T_HALLU, EXT_T_ACCESSIBLE
++    EXT_T_CANSEE = 1, EXT_T_LIT, EXT_T_BLIND, EXT_T_HALLU, EXT_T_ACCESSIBLE,
++    EXT_T_SPOTMON
 +};
 +
 +enum ext_query {
@@ -452,8 +486,37 @@
 +    EXT_LIKE_OTYP, /* a module object type's `like` type (its glyph) */
 +    EXT_LIKE_PM,   /* a module monster type's `like` type (its glyph) */
 +    EXT_MAP_GLYPH, /* map_glyphinfo(a, b, p): draw a map description */
-+    EXT_FLUSH      /* flush_screen(): mark reflection overlays for redrawing */
++    EXT_FLUSH,     /* flush_screen(): mark reflection overlays for redrawing */
++    EXT_NARTI,     /* how many artifacts the modules add */
++    EXT_FLOAT_AT,  /* a level's floatState rests on (a, b) */
++    EXT_NO_HOLD,   /* object type a is a box declared holds: false */
++    EXT_NOVEL,     /* object type a is made like the novel */
++    EXT_ARTI_KNOWN, /* artifact a is declared identified: true */
++    EXT_INVOKABLE, /* object type a is declared invokable: true */
++    EXT_DOOR_CTX   /* DOORMSG: the next line is about the door at (a, b),
++                    * p = "action/command"; a = -1 ends it */
 +};
++
++/* The module types (content.mjs): never random, so NetHack's own rules for
++   specific types never meet them */
++#define ext_owned_mon(m) ((m)->data->pmidx >= NUMMONS)
++#define ext_owned_obj(o) ((o)->otyp >= NUM_OBJECTS)
++/* a module type declared `fixed` (a fixture no one picks up) */
++#define ext_fixture(o) \
++    (ext_owned_obj(o) && ext_text(EXT_FIXED_TEXT, (o)->otyp, (const char *) 0))
++#define EXT_MAX_ARTI 8
++#define EXT_NROFARTIFACTS (NROFARTIFACTS + ext_ask(EXT_NARTI, 0, 0, (genericptr_t) 0))
++extern genericptr_t ext_artifact_table(int);
++
++/* door_message (API.md section 3): `stmt` may print a line about the door
++   at (x, y), `what` being "action/command" ("opened/open"); vpline() offers
++   that line to the listeners */
++#define DOORMSG(x, y, what, stmt) \
++    do {                                                              \
++        (void) ext_ask(EXT_DOOR_CTX, (x), (y), (genericptr_t) (what)); \
++        stmt;                                                         \
++        (void) ext_ask(EXT_DOOR_CTX, -1, 0, (genericptr_t) 0);        \
++    } while (0)
 +
 +/* Table bounds of the name searches, which reach module types; random
 +   generation, shuffles and genocide stay at NUM_OBJECTS and NUMMONS */
@@ -469,7 +532,11 @@
 +enum ext_text_id {
 +    EXT_VERSION_LINE = 1, /* "Extensions: Quendor 5" under the #version banner */
 +    EXT_LEVEL_NAME,       /* a module level's displayName, given its id (s) */
-+    EXT_MAP_TEXT          /* farlook: the map description at a = x * 256 + y */
++    EXT_MAP_TEXT,         /* farlook: the map description at a = x * 256 + y */
++    EXT_FIXED_TEXT,       /* object type a's `fixed` line, if it is a fixture */
++    EXT_KILLER,           /* monster type a's `killer` name */
++    EXT_WATER_NAME,       /* waterNames: the deep water at a = x * 256 + y */
++    EXT_DOOR_TEXT         /* the door_message listener's line */
 +};
 +
 +extern int ext_hook(int ev, int a, int b, genericptr_t p, const char *s);
@@ -528,7 +595,7 @@
                     doextcmd() notifies us what that was via ext_tlist;
 --- a/src/hack.c
 +++ b/src/hack.c
-@@ -2841,11 +2841,23 @@
+@@ -2841,15 +2841,28 @@
          }
  
          if (!test_move(u.ux, u.uy, x - u.ux, y - u.uy, DO_MOVE)) {
@@ -551,10 +618,64 @@
 +            return;
          }
  
-         /* Is it dangerous to swim in water or lava? */
+-        /* Is it dangerous to swim in water or lava? */
+-        if (swim_move_danger(x, y)) {
++        /* Is it dangerous to swim in water or lava? (Phase II: not onto a
++           level's floatState square) */
++        if (!ext_ask(EXT_FLOAT_AT, x, y, (genericptr_t) 0) && swim_move_danger(x, y)) {
+             svc.context.move = 0;
+             nomul(0);
+             return;
+@@ -3234,6 +3247,12 @@
+ pooleffects(
+     boolean newspot) /* true if called by spoteffects */
+ {
++    /* Phase II: a level's floatState square holds the hero up, dry */
++    if (is_pool(u.ux, u.uy) && ext_ask(EXT_FLOAT_AT, u.ux, u.uy, (genericptr_t) 0)) {
++        if (u.uinwater)
++            set_uinwater(0);
++        return FALSE;
++    }
+     /* check for leaving water */
+     if (u.uinwater) {
+         boolean still_inwater = FALSE; /* assume we're getting out */
 --- a/src/dokick.c
 +++ b/src/dokick.c
-@@ -1391,6 +1391,9 @@
+@@ -933,18 +933,20 @@
+         /* break the door */
+         if (gm.maploc->doormask & D_TRAPPED) {
+             if (flags.verbose)
+-                You("kick the door.");
++                DOORMSG(x, y, "kicked/kick", You("kick the door."));
+             exercise(A_STR, FALSE);
+             gm.maploc->doormask = D_NODOOR;
+             b_trapped("door", FOOT);
+         } else if (ACURR(A_STR) > 18 && !rn2(5) && !shopdoor) {
+             Soundeffect(se_kick_door_it_shatters, 50);
+-            pline("As you kick the door, it shatters to pieces!");
++            DOORMSG(x, y, "shattered/kick",
++                    pline("As you kick the door, it shatters to pieces!"));
+             exercise(A_STR, TRUE);
+             gm.maploc->doormask = D_NODOOR;
+         } else {
+             Soundeffect(se_kick_door_it_crashes_open, 50);
+-            pline("As you kick the door, it crashes open!");
++            DOORMSG(x, y, "crashed_open/kick",
++                    pline("As you kick the door, it crashes open!"));
+             exercise(A_STR, TRUE);
+             gm.maploc->doormask = D_BROKEN;
+         }
+@@ -963,7 +965,8 @@
+         /* note: this used to be unconditional "WHAMMM!!!" but that has a
+            fairly strong connotation of noise that a deaf hero shouldn't
+            hear; we've kept the extra 'm's and one of the extra '!'s */
+-        pline("%s!!", (Deaf || !rn2(3)) ? "Thwack" : "Whammm");
++        DOORMSG(x, y, "resisted/kick",
++                pline("%s!!", (Deaf || !rn2(3)) ? "Thwack" : "Whammm"));
+         if (in_town(x, y))
+             (void) get_iter_mons_xy(watchman_door_damage, x, y);
+     }
+@@ -1391,6 +1394,9 @@
          return ECMD_TIME;
      }
      gm.maploc = &levl[x][y];
@@ -566,7 +687,17 @@
       * The next five tests should stay in their present order:
 --- a/src/do.c
 +++ b/src/do.c
-@@ -1607,6 +1607,8 @@
+@@ -1311,6 +1311,9 @@
+     }
+ 
+     if (!stway || (stway && !stway->up)) {
++        /* Phase II: a hero_climb listener may take the '<' (one turn) */
++        if (ext_hook(EXT_HERO_CLIMB, u.ux, u.uy, (genericptr_t) 0, (const char *) 0))
++            return ECMD_TIME;
+         You_cant("go up here.");
+         return ECMD_OK;
+     }
+@@ -1607,6 +1610,8 @@
          nhl_pcall_handle(gl.luacore, 1, 0, "goto_level", NHLpa_panic);
          lua_settop(gl.luacore, 0);
      }
@@ -575,7 +706,7 @@
  
      /* tethered movement makes level change while trapped feasible */
      if (u.utrap && u.utraptype == TT_BURIEDBALL)
-@@ -2012,6 +2014,8 @@
+@@ -2012,6 +2017,8 @@
      }
  
      (void) pickup(1);
@@ -584,9 +715,38 @@
      return;
  }
  
+@@ -2111,6 +2118,8 @@
+                 newsym(u.ux, u.uy);
+             }
+         }
++        /* Phase II: an api.transfer's landing square */
++        (void) ext_hook(EXT_LANDING, 0, 0, (genericptr_t) 0, (const char *) 0);
+         if (gd.dfr_post_msg && !on_level(&u.uz, &oldlev))
+             pline1(gd.dfr_post_msg);
+     }
 --- a/src/mon.c
 +++ b/src/mon.c
-@@ -2893,6 +2893,14 @@
+@@ -1557,8 +1557,8 @@
+ 
+         /* avoid special items; once hero picks them up, they'll cease
+            being special, becoming eligible for engulf and devore if
+-           dropped again */
+-        if (is_mines_prize(otmp) || is_soko_prize(otmp))
++           dropped again; (Phase II) nor a module fixture */
++        if (is_mines_prize(otmp) || is_soko_prize(otmp) || ext_fixture(otmp))
+             continue;
+ 
+         /* touch sensitive items */
+@@ -2008,6 +2008,8 @@
+ 
+     if (notake(mdat))
+         return 0; /* can't carry anything */
++    if (ext_fixture(otmp))
++        return 0; /* Phase II: a module fixture stays where it is */
+ 
+     if (!can_touch_safely(mtmp, otmp))
+         return 0;
+@@ -2893,6 +2895,14 @@
                        mon_nam(mtmp));
              mtmp->mhp = 0;
          }
@@ -601,6 +761,22 @@
      }
  }
  
+@@ -3427,6 +3437,7 @@
+         if (rxt)
+             pline("May %s %s in peace.", noit_mon_nam(mdef), rxt);
+     }
++    (void) ext_hook(EXT_MON_KILLED, 0, 0, (genericptr_t) mdef, "other"); /* Phase II */
+     return;
+ }
+ 
+@@ -3738,6 +3749,7 @@
+ 
+     /* malign was already adjusted for u.ualign.type and randomization */
+     adjalign(mtmp->malign);
++    (void) ext_hook(EXT_MON_KILLED, 0, 0, (genericptr_t) mtmp, "hero"); /* Phase II */
+ 
+ #if 0  /* HARDFOUGHT-only at present */
+ #ifdef LIVELOG
 --- a/src/uhitm.c
 +++ b/src/uhitm.c
 @@ -510,6 +510,10 @@
@@ -639,7 +815,7 @@
  
 --- a/src/apply.c
 +++ b/src/apply.c
-@@ -4231,6 +4231,14 @@
+@@ -4231,6 +4231,17 @@
      if (!retouch_object(&obj, FALSE))
          return ECMD_TIME; /* evading your grasp costs a turn; just be
                               grateful that you don't drop it as well */
@@ -651,6 +827,9 @@
 +        useup(obj);
 +        return ECMD_TIME;
 +    }
++    /* a module box no listener took opens as its template does */
++    if (ext_owned_obj(obj) && Is_box(obj))
++        return use_container(&obj, TRUE, FALSE);
  
      if (obj->oclass == WAND_CLASS)
          return do_break_wand(obj);
@@ -667,3 +846,672 @@
      } else {
          livelog_printf(achieve_msg[absidx].llflag, "%s",
                         achieve_msg[absidx].msg);
+--- a/include/artilist.h
++++ b/include/artilist.h
+@@ -46,7 +46,9 @@
+ #define     POIS(a,b)   {0,AD_DRST,a,b}         /* poison */
+ /* clang-format on */
+ 
+-static NEARDATA struct artifact artilist[] = {
++/* Phase II: spare rows for module artifacts (extmod.h), written over the
++   terminator; the zero rows after them end the list */
++static NEARDATA struct artifact artilist[NROFARTIFACTS + 2 + EXT_MAX_ARTI] = {
+ #endif /* MAKEDEFS_C || MDLIB_C */
+ 
+     /* Artifact cost rationale:
+--- a/src/lock.c
++++ b/src/lock.c
+@@ -170,6 +170,9 @@
+         box->olocked = 0;
+         box->obroken = 1;
+         box->lknown = 1;
++        /* Phase II: a module box's lock broke (observation) */
++        if (ext_owned_obj(box))
++            (void) ext_hook(EXT_OBJECT_USED, 0, 0, (genericptr_t) box, "broken");
+     } else { /* #force has destroyed this box (at <u.ux,u.uy>) */
+         struct obj *otmp;
+         struct monst *shkp = (*u.ushops && costly_spot(u.ux, u.uy))
+@@ -249,7 +252,9 @@
+     /* breakchestlock() might destroy xlock.box; if so, xlock context will
+        be cleared (delobj -> obfree -> maybe_reset_pick); but it might not,
+        so explicitly clear that manually */
+-    breakchestlock(gx.xlock.box, (boolean) (!gx.xlock.picktyp && !rn2(3)));
++    /* (Phase II: a module artifact box is never destroyed) */
++    breakchestlock(gx.xlock.box, (boolean) (!gx.xlock.picktyp && !rn2(3)
++                                            && gx.xlock.box->oartifact <= NROFARTIFACTS));
+     reset_pick(); /* lock-picking context is no longer valid */
+ 
+     return 0;
+@@ -353,6 +358,17 @@
+ #define PICKLOCK_DID_NOTHING 0          /* no time passes */
+ #define PICKLOCK_DID_SOMETHING 1
+ 
++/* Phase II: the pick_lock hook (API.md section 3) for an attempt on box
++   (or the door at x, y) with pick (or none: dummy); TRUE = refused */
++staticfn boolean
++ext_pick_lock(
++    struct obj *pick, struct obj *dummy, struct obj *box,
++    coordxy x, coordxy y)
++{
++    return ext_hook(EXT_PICK_LOCK, x, y, (genericptr_t) box,
++                    (const char *) (pick == dummy ? 0 : pick)) != 0;
++}
++
+ /* player is applying a key, lock pick, or credit card */
+ int
+ pick_lock(
+@@ -516,6 +532,9 @@
+                     /* note: for !autounlock, apply already did touch check */
+                     return PICKLOCK_DID_SOMETHING;
+                 }
++                /* Phase II: a pick_lock listener may refuse the attempt */
++                if (ext_pick_lock(pick, &dummypick, otmp, u.ux, u.uy))
++                    return PICKLOCK_DID_NOTHING;
+                 switch (picktyp) {
+                 case CREDIT_CARD:
+                     ch = ACURR(A_DEX) + 20 * Role_if(PM_ROGUE);
+@@ -633,6 +652,9 @@
+             /* note: for !autounlock, 'apply' already did touch check */
+             if (autounlock && !touch_artifact(pick, &gy.youmonst))
+                 return PICKLOCK_DID_SOMETHING;
++            /* Phase II: a pick_lock listener may refuse the attempt */
++            if (ext_pick_lock(pick, &dummypick, (struct obj *) 0, cc.x, cc.y))
++                return PICKLOCK_DID_NOTHING;
+ 
+             switch (picktyp) {
+             case CREDIT_CARD:
+@@ -854,31 +876,32 @@
+             pline("%s like something lootable over there.",
+                   Blind ? "Feels" : "Seems");
+         else
+-            You("%s no door there.", Blind ? "feel" : "see");
++            DOORMSG(cc.x, cc.y, "no_door/open",
++                    You("%s no door there.", Blind ? "feel" : "see"));
+         return res;
+     }
+ 
+     if (!(door->doormask & D_CLOSED)) {
+-        const char *mesg;
++        const char *mesg, *what; /* (what: Phase II door_message) */
+         boolean locked = FALSE;
+ 
+         switch (door->doormask) {
+         case D_BROKEN:
+-            mesg = " is broken";
++            mesg = " is broken", what = "is_broken/open";
+             break;
+         case D_NODOOR:
+-            mesg = "way has no door";
++            mesg = "way has no door", what = "is_doorway/open";
+             break;
+         case D_ISOPEN:
+-            mesg = " is already open";
++            mesg = " is already open", what = "is_open/open";
+             break;
+         default:
+-            mesg = " is locked";
++            mesg = " is locked", what = "is_locked/open";
+             locked = TRUE;
+             break;
+         }
+         set_msg_xy(cc.x, cc.y);
+-        pline("This door%s.", mesg);
++        DOORMSG(cc.x, cc.y, what, pline("This door%s.", mesg));
+         if (locked && flags.autounlock) {
+             struct obj *unlocktool;
+ 
+@@ -902,14 +925,15 @@
+     }
+ 
+     if (verysmall(gy.youmonst.data)) {
+-        pline("You're too small to pull the door open.");
++        DOORMSG(cc.x, cc.y, "too_small/open",
++                pline("You're too small to pull the door open."));
+         return res;
+     }
+ 
+     /* door is known to be CLOSED */
+     if (rnl(20) < (ACURRSTR + ACURR(A_DEX) + ACURR(A_CON)) / 3) {
+         set_msg_xy(cc.x, cc.y);
+-        pline_The("door opens.");
++        DOORMSG(cc.x, cc.y, "opened/open", pline_The("door opens."));
+         if (door->doormask & D_TRAPPED) {
+             b_trapped("door", FINGER);
+             door->doormask = D_NODOOR;
+@@ -922,7 +946,7 @@
+     } else {
+         exercise(A_STR, TRUE);
+         set_msg_xy(cc.x, cc.y);
+-        pline_The("door resists!");
++        DOORMSG(cc.x, cc.y, "resisted/open", pline_The("door resists!"));
+     }
+ 
+     return ECMD_TIME;
+@@ -1018,38 +1042,40 @@
+             There("is no obvious way to close the drawbridge.");
+         else {
+  nodoor:
+-            You("%s no door there.", Blind ? "feel" : "see");
++            DOORMSG(x, y, "no_door/close",
++                    You("%s no door there.", Blind ? "feel" : "see"));
+         }
+         return res;
+     }
+ 
+     if (door->doormask == D_NODOOR) {
+-        pline("This doorway has no door.");
++        DOORMSG(x, y, "is_doorway/close", pline("This doorway has no door."));
+         return res;
+     } else if (obstructed(x, y, FALSE)) {
+         return res;
+     } else if (door->doormask == D_BROKEN) {
+-        pline("This door is broken.");
++        DOORMSG(x, y, "is_broken/close", pline("This door is broken."));
+         return res;
+     } else if (door->doormask & (D_CLOSED | D_LOCKED)) {
+-        pline("This door is already closed.");
++        DOORMSG(x, y, "is_closed/close", pline("This door is already closed."));
+         return res;
+     }
+ 
+     if (door->doormask == D_ISOPEN) {
+         if (verysmall(gy.youmonst.data) && !u.usteed) {
+-            pline("You're too small to push the door closed.");
++            DOORMSG(x, y, "too_small/close",
++                    pline("You're too small to push the door closed."));
+             return res;
+         }
+         if (u.usteed
+             || rn2(25) < (ACURRSTR + ACURR(A_DEX) + ACURR(A_CON)) / 3) {
+-            pline_The("door closes.");
++            DOORMSG(x, y, "closed/close", pline_The("door closes."));
+             door->doormask = D_CLOSED;
+             feel_newsym(x, y); /* the hero knows she closed it */
+             block_point(x, y); /* vision:  no longer see there */
+         } else {
+             exercise(A_STR, TRUE);
+-            pline_The("door resists!");
++            DOORMSG(x, y, "resisted/close", pline_The("door resists!"));
+         }
+     }
+ 
+--- a/src/pickup.c
++++ b/src/pickup.c
+@@ -944,6 +944,9 @@
+         return FALSE;
+     /* or if it's in use, such as a bag of holding blowing up */
+     if (otmp->in_use)
++        return FALSE;
++    /* Phase II: or if it is a module fixture */
++    if (ext_fixture(otmp))
+         return FALSE;
+ 
+     /* pickup_thrown/pickup_stolen/nopick_dropped override pickup_types and
+@@ -1716,7 +1719,14 @@
+     boolean telekinesis)
+ {
+     int result, old_wt, new_wt, prev_encumbr, next_encumbr;
++    const char *fixed;
+ 
++    /* Phase II: a module fixture is refused as Sokoban's boulders are */
++    if (ext_owned_obj(obj)
++        && (fixed = ext_text(EXT_FIXED_TEXT, obj->otyp, (const char *) 0)) != 0) {
++        pline1(fixed);
++        return -1;
++    }
+     if (obj->otyp == BOULDER && Sokoban) {
+         You("cannot get your %s around this %s.", body_part(HAND),
+             xname(obj));
+@@ -1888,6 +1898,8 @@
+     if (uwep && uwep == obj)
+         gm.mrg_to_wielded = TRUE;
+     pickup_prinv(obj, count, "lifting");
++    (void) ext_hook(EXT_PICKUP, (int) count, 0, (genericptr_t) obj,
++                    (const char *) 0); /* Phase II */
+     if (obj->ghostly)
+         fix_ghostly_obj(obj);
+     gm.mrg_to_wielded = FALSE;
+@@ -2622,9 +2634,13 @@
+     if (fatal_corpse_mistake(obj, FALSE))
+         return -1;
+ 
+-    /* boxes, boulders, and big statues can't fit into any container */
+-    if (obj->otyp == ICE_BOX || Is_box(obj) || obj->otyp == BOULDER
+-        || (obj->otyp == STATUE && bigmonst(&mons[obj->corpsenm]))) {
++    /* boxes, boulders, and big statues can't fit into any container;
++       (Phase II) a module box that holds nothing fits as a small object,
++       and nothing fits into one */
++    if (obj->otyp == ICE_BOX || obj->otyp == BOULDER
++        || (Is_box(obj) && !ext_ask(EXT_NO_HOLD, obj->otyp, 0, (genericptr_t) 0))
++        || (obj->otyp == STATUE && bigmonst(&mons[obj->corpsenm]))
++        || ext_ask(EXT_NO_HOLD, gc.current_container->otyp, 0, (genericptr_t) 0)) {
+         /* consumes multiple obufs but not enough to overwrite the result */
+         Strcpy(buf, the(xname(obj)));
+         You("cannot fit %s into %s.", buf, the(xname(gc.current_container)));
+@@ -3237,6 +3253,9 @@
+         gc.current_container = 0; /* avoid hanging on to stale pointer */
+     else
+         ga.abort_looting = TRUE;
++    /* Phase II: a module container looted (observation) */
++    if (*objp && ext_owned_obj(*objp))
++        (void) ext_hook(EXT_OBJECT_USED, 0, 0, (genericptr_t) *objp, "loot");
+     return used;
+ }
+ 
+@@ -3873,6 +3892,8 @@
+ 
+     if (srcheld || dstheld)
+         update_inventory();
++    if (ext_owned_obj(box)) /* Phase II: a module box tipped */
++        (void) ext_hook(EXT_OBJECT_USED, 0, 0, (genericptr_t) box, "loot");
+ }
+ 
+ #if 0
+@@ -3969,7 +3990,8 @@
+                only include it if it isn't known to be a bag of tricks */
+             if (!Is_container(otmp)
+                 || (otmp->otyp == BAG_OF_TRICKS && otmp->dknown
+-                    && objects[otmp->otyp].oc_name_known))
++                    && objects[otmp->otyp].oc_name_known)
++                || ext_ask(EXT_NO_HOLD, otmp->otyp, 0, (genericptr_t) 0))
+                 continue;
+             if (!n_conts++)
+                 hands_available = u_handsy(); /* might issue message */
+@@ -4116,6 +4138,8 @@
+     } else if (!allowempty && !Has_contents(box)) {
+         box->cknown = 1;
+         pline("%s is empty.", upstart(thesimpleoname(box)));
++        if (ext_owned_obj(box)) /* Phase II: a module box tipped */
++            (void) ext_hook(EXT_OBJECT_USED, 0, 0, (genericptr_t) box, "loot");
+         return TIPCHECK_EMPTY;
+ 
+     }
+--- a/src/monmove.c
++++ b/src/monmove.c
+@@ -212,6 +212,10 @@
+     /* skip canspotmon() if occupation is Null */
+     boolean already_saw_mon = (chug && go.occupation) ? canspotmon(mtmp) : 0;
+     int rd = chug ? dochug(mtmp) : 0;
++
++    /* Phase II: monster_action "after" a module monster's turn */
++    if (chug && ext_owned_mon(mtmp) && !DEADMONSTER(mtmp) && !mon_offmap(mtmp))
++        (void) ext_hook(EXT_MON_ACTION, 1, 0, (genericptr_t) mtmp, (const char *) 0);
+ 
+     /*
+      * A similar check is in monster_nearby() in hack.c.
+@@ -701,6 +705,15 @@
+ 
+     mdat = mtmp->data;
+ 
++    /* Phase II: a monster_action listener may replace a module monster's
++       turn ("before") */
++    if (ext_owned_mon(mtmp)) {
++        if (ext_hook(EXT_MON_ACTION, 0, 0, (genericptr_t) mtmp, (const char *) 0))
++            return 0;
++        if (DEADMONSTER(mtmp))
++            return 1;
++    }
++
+     if (mtmp->mstrategy & STRAT_ARRIVE) {
+         res = m_arrival(mtmp);
+         if (res >= 0)
+@@ -1548,9 +1561,10 @@
+             if ((here->doormask & (D_LOCKED | D_CLOSED)) != 0
+                 && amorphous(ptr)) {
+                 if (flags.verbose && canseemon(mtmp))
+-                    pline_mon(mtmp, "%s %s under the door.", YMonnam(mtmp),
+-                              (ptr == &mons[PM_FOG_CLOUD]
+-                               || ptr->mlet == S_LIGHT) ? "flows" : "oozes");
++                    DOORMSG(mtmp->mx, mtmp->my, "oozed/monster",
++                            pline_mon(mtmp, "%s %s under the door.", YMonnam(mtmp),
++                                      (ptr == &mons[PM_FOG_CLOUD]
++                                       || ptr->mlet == S_LIGHT) ? "flows" : "oozes"));
+             } else if ((here->doormask & D_LOCKED) != 0 && can_unlock) {
+                 /* like the vampshift hack, there are sequencing
+                    issues when the monster is moved to the door's spot
+@@ -1562,7 +1576,8 @@
+                         return MMOVE_DIED;
+                 } else {
+                     Soundeffect(se_door_unlock_and_open, 50);
+-                    if (flags.verbose) {
++                    DOORMSG(mtmp->mx, mtmp->my, "unlocked/monster",
++                            if (flags.verbose) {
+                         if (canseeit && canspotmon(mtmp)) {
+                             pline_mon(mtmp, "%s unlocks and opens a door.",
+                                   Monnam(mtmp));
+@@ -1571,7 +1586,7 @@
+                         } else if (!Deaf) {
+                             You_hear("a door unlock and open.");
+                         }
+-                    }
++                    });
+                 }
+             } else if (here->doormask == D_CLOSED && can_open) {
+                 UnblockDoor(here, mtmp, !btrapped ? D_ISOPEN : D_NODOOR);
+@@ -1580,7 +1595,8 @@
+                         return MMOVE_DIED;
+                 } else {
+                     Soundeffect(se_door_open, 100);
+-                    if (flags.verbose) {
++                    DOORMSG(mtmp->mx, mtmp->my, "opened/monster",
++                            if (flags.verbose) {
+                         if (canseeit && canspotmon(mtmp)) {
+                             pline_mon(mtmp, "%s opens a door.", Monnam(mtmp));
+                         } else if (canseeit) {
+@@ -1588,7 +1604,7 @@
+                         } else if (!Deaf) {
+                             You_hear("a door open.");
+                         }
+-                    }
++                    });
+                 }
+             } else if ((here->doormask & (D_LOCKED | D_CLOSED)) != 0) {
+                 /* mfndpos guarantees this must be a doorbuster */
+@@ -1604,7 +1620,8 @@
+                         return MMOVE_DIED;
+                 } else {
+                     Soundeffect(se_door_crash_open, 50);
+-                    if (flags.verbose) {
++                    DOORMSG(mtmp->mx, mtmp->my, "crashed_open/monster",
++                            if (flags.verbose) {
+                         if (canseeit && canspotmon(mtmp)) {
+                             pline_mon(mtmp, "%s smashes down a door.",
+                                       Monnam(mtmp));
+@@ -1613,7 +1630,7 @@
+                         } else if (!Deaf) {
+                             You_hear("a door crash open.");
+                         }
+-                    }
++                    });
+                 }
+                 /* if it's a shop door, schedule repair */
+                 if (*in_rooms(mtmp->mx, mtmp->my, SHOPBASE))
+--- a/src/mhitu.c
++++ b/src/mhitu.c
+@@ -789,7 +789,18 @@
+             || (gs.skipdrin && mattk->aatyp == AT_TENT
+                 && mattk->adtyp == AD_DRIN))
+             continue;
++        /* Phase II: a monster_attack_hero listener may skip a module
++           monster's attack slot; one that kills it ends the attacks */
++        if (ext_owned_mon(mtmp) && mattk->aatyp != AT_NONE) {
++            boolean skip = ext_hook(EXT_MON_ATTACK_HERO, i + 1, 0,
++                                    (genericptr_t) mtmp, (const char *) 0) != 0;
+ 
++            if (DEADMONSTER(mtmp))
++                return 1;
++            if (skip)
++                continue;
++        }
++
+         switch (mattk->aatyp) {
+         case AT_CLAW: /* "hand to hand" attacks */
+         case AT_KICK:
+--- a/src/pline.c
++++ b/src/pline.c
+@@ -223,6 +223,10 @@
+         pbuf[BUFSZ - 1] = '\0';
+         line = pbuf;
+     }
++    /* Phase II: a door line (DOORMSG) may be reworded by door_message */
++    if (ext_ask(EXT_DOOR_CTX, 0, 0, (genericptr_t) 0)
++        && ext_hook(EXT_DOOR_MESSAGE, 0, 0, (genericptr_t) 0, line))
++        line = ext_text(EXT_DOOR_TEXT, 0, (const char *) 0);
+     msgtyp = MSGTYP_NORMAL;
+ 
+ #ifdef DUMPLOG_CORE
+--- a/src/objnam.c
++++ b/src/objnam.c
+@@ -335,7 +335,16 @@
+     if (!obj->oartifact || !has_oname(obj))
+         return FALSE;
+     if (!program_state.gameover && !iflags.override_ID) {
+-        if (not_fully_identified(obj))
++        /* Phase II: a module artifact declared identified is known all
++           but its curse status (and a box's lock) */
++        boolean bknown = obj->bknown, lknown = obj->lknown, unknown;
++
++        if (obj->oartifact > NROFARTIFACTS
++            && ext_ask(EXT_ARTI_KNOWN, obj->oartifact, 0, (genericptr_t) 0))
++            obj->bknown = 1, obj->lknown |= Is_box(obj);
++        unknown = not_fully_identified(obj);
++        obj->bknown = bknown, obj->lknown = lknown;
++        if (unknown)
+             return FALSE;
+     }
+     return TRUE;
+@@ -879,7 +888,8 @@
+             Sprintf(buf, "%s wand", dn);
+         break;
+     case SPBOOK_CLASS:
+-        if (typ == SPE_NOVEL) { /* 3.6 tribute */
++        /* (Phase II: a module type like the novel is named as one) */
++        if (typ == SPE_NOVEL || ext_ask(EXT_NOVEL, typ, 0, (genericptr_t) 0)) { /* 3.6 tribute */
+             if (!dknown)
+                 Strcpy(buf, "book");
+             else if (nn)
+@@ -1314,7 +1324,9 @@
+              /* not a bag of tricks or horn of plenty: it's empty if
+                 it is a container that has no contents */
+              : ((Is_container(obj) || obj->otyp == STATUE)
+-                && !Has_contents(obj))))
++                && !Has_contents(obj)
++                /* (Phase II: never a box that holds nothing) */
++                && !ext_ask(EXT_NO_HOLD, obj->otyp, 0, (genericptr_t) 0))))
+         Strcat(prefix, "empty ");
+ 
+     if (bknown && obj->oclass != COIN_CLASS
+--- a/src/do_name.c
++++ b/src/do_name.c
+@@ -398,6 +398,15 @@
+ 
+     if (lth)
+         artifact_exists(obj, name, TRUE, oflgs);
++    /* Phase II: a module artifact declared identified is known as it is
++       made, all but its curse status */
++    if (obj->oartifact > NROFARTIFACTS
++        && ext_ask(EXT_ARTI_KNOWN, obj->oartifact, 0, (genericptr_t) 0)) {
++        boolean bknown = obj->bknown;
++
++        fully_identify_obj(obj);
++        obj->bknown = bknown;
++    }
+     if (obj->oartifact) {
+         /* can't dual-wield with artifact as secondary weapon */
+         if (obj == uswapwep)
+--- a/src/read.c
++++ b/src/read.c
+@@ -562,7 +562,7 @@
+     } else if (Blind && otyp != SPE_BOOK_OF_THE_DEAD) {
+         const char *what = 0;
+ 
+-        if (otyp == SPE_NOVEL)
++        if (otyp == SPE_NOVEL || ext_ask(EXT_NOVEL, otyp, 0, (genericptr_t) 0))
+             /* unseen novels are already distinguishable from unseen
+                spellbooks so this isn't revealing any extra information */
+             what = "words";
+@@ -607,6 +607,18 @@
+                              : something);
+ 
+     if (scroll->oclass == SPBOOK_CLASS) {
++        /* Phase II: a module book is read by its module (object_used) */
++        if (ext_owned_obj(scroll)) {
++            switch (ext_hook(EXT_OBJECT_USED, 0, 0, (genericptr_t) scroll, "read")) {
++            case 0:
++                strange_feeling((struct obj *) 0, (char *) 0);
++                break;
++            case 2:
++                useup(scroll);
++                break;
++            }
++            return ECMD_TIME;
++        }
+         return study_book(scroll) ? ECMD_TIME : ECMD_OK;
+     }
+     scroll->in_use = TRUE; /* scroll, not spellbook, now being read */
+--- a/src/potion.c
++++ b/src/potion.c
+@@ -2281,6 +2281,16 @@
+         return ECMD_CANCEL;
+     if (inaccessible_equipment(obj, "dip", FALSE))
+         return ECMD_OK;
++    /* Phase II: dipping a module object is first its module's */
++    if (ext_owned_obj(obj)) {
++        switch (ext_hook(EXT_OBJECT_USED, 0, 0, (genericptr_t) obj, "dip")) {
++        case 1:
++            return ECMD_TIME;
++        case 2:
++            useup(obj);
++            return ECMD_TIME;
++        }
++    }
+ 
+     is_hands = (obj == &hands_obj);
+     shortestname = (is_hands || is_plural(obj) || pair_of(obj)) ? "them"
+--- a/src/end.c
++++ b/src/end.c
+@@ -189,6 +189,7 @@
+ done_in_by(struct monst *mtmp, int how)
+ {
+     char buf[BUFSZ];
++    const char *ktxt;
+     struct permonst *mptr = mtmp->data,
+                     *champtr = ismnum(mtmp->cham) ? &mons[mtmp->cham]
+                                                   : mptr;
+@@ -285,6 +286,12 @@
+         }
+     }
+ 
++    /* Phase II: a module type's `killer` names it, however it was seen */
++    if (ext_owned_mon(mtmp)
++        && (ktxt = ext_text(EXT_KILLER, mtmp->data->pmidx, (const char *) 0)) != 0) {
++        Strcpy(buf, ktxt);
++        svk.killer.format = KILLED_BY_AN;
++    }
+     Strcpy(svk.killer.name, buf);
+ 
+     /* might need to fix up multi_reason if 'mtmp' caused the reason */
+--- a/src/artifact.c
++++ b/src/artifact.c
+@@ -67,10 +67,10 @@
+ 
+ /* array of flags tracking which artifacts exist, indexed by ART_xx;
+    ART_xx values are 1..N, element [0] isn't used; no terminator needed */
+-static struct arti_info artiexist[1 + NROFARTIFACTS];
++static struct arti_info artiexist[1 + NROFARTIFACTS + EXT_MAX_ARTI];
+ /* discovery list; for N discovered artifacts, the first N entries are ART_xx
+    values in discovery order, the remaining (NROFARTIFACTS-N) slots are 0 */
+-static xint16 artidisco[NROFARTIFACTS];
++static xint16 artidisco[NROFARTIFACTS + EXT_MAX_ARTI];
+ /* note: artiexist[] and artidisco[] don't need to be in struct ga; they
+  * get explicitly initialized at game start so don't need to be part of
+  * bulk re-init if game restart ever gets implemented.  They are saved
+@@ -150,11 +150,20 @@
+ const char *
+ artiname(int artinum)
+ {
+-    if (artinum <= 0 || artinum > NROFARTIFACTS)
++    if (artinum <= 0 || artinum > EXT_NROFARTIFACTS)
+         return "";
+     return artilist[artinum].name;
+ }
+ 
++/* Phase II: artilist, artiexist or artidisco (0, 1, 2), for the extension
++   host's module artifacts (js/phase2/ext/content.mjs) */
++genericptr_t
++ext_artifact_table(int which)
++{
++    return which == 0 ? (genericptr_t) artilist
++           : which == 1 ? (genericptr_t) artiexist : (genericptr_t) artidisco;
++}
++
+ /*
+    Make an artifact.  If a specific alignment is specified, then an object of
+    the appropriate alignment is created from scratch, or 0 is returned if
+@@ -408,7 +417,7 @@
+ void
+ found_artifact(int a)
+ {
+-    if (a < 1 || a > NROFARTIFACTS)
++    if (a < 1 || a > EXT_NROFARTIFACTS)
+         impossible("found_artifact: invalid artifact index! (%d)", a);
+     else if (!artiexist[a].exists)
+         impossible("found_artifact: artifact doesn't exist yet? (%d)", a);
+@@ -463,7 +472,7 @@
+ {
+     int i, a = 0;
+ 
+-    for (i = 1; i <= NROFARTIFACTS; ++i)
++    for (i = 1; i <= EXT_NROFARTIFACTS; ++i)
+         if (artiexist[i].exists)
+             ++a;
+ 
+@@ -1116,7 +1125,7 @@
+ 
+     /* look for this artifact in the discoveries list;
+        if we hit an empty slot then it's not present, so add it */
+-    for (i = 0; i < NROFARTIFACTS; i++)
++    for (i = 0; i < EXT_NROFARTIFACTS; i++)
+         if (artidisco[i] == 0 || artidisco[i] == m) {
+             artidisco[i] = m;
+             return;
+@@ -1151,7 +1160,7 @@
+     const char *algnstr;
+     char buf[BUFSZ];
+ 
+-    for (i = 0; i < NROFARTIFACTS; i++) {
++    for (i = 0; i < EXT_NROFARTIFACTS; i++) {
+         if (artidisco[i] == 0)
+             break; /* empty slot implies end of list */
+         if (tmpwin == WIN_ERR)
+@@ -1181,7 +1190,7 @@
+ 
+     /* not a menu, but header uses same bold or whatever attribute as such */
+     putstr(tmpwin, iflags.menu_headings.attr, "Artifacts");
+-    for (m = 1; m <= NROFARTIFACTS; ++m) {
++    for (m = 1; m <= EXT_NROFARTIFACTS; ++m) {
+         Snprintf(buf2, sizeof buf2,
+                 "[%s%s%s%s%s%s%s%s%s]", /* 9 bits overall */
+                 artiexist[m].exists ? "exists;" : "",
+@@ -1731,7 +1740,8 @@
+ 
+     /* artifacts and other special items */
+     if (obj->oartifact || objects[obj->otyp].oc_unique
+-        || (obj->otyp == FAKE_AMULET_OF_YENDOR && !obj->known))
++        || (obj->otyp == FAKE_AMULET_OF_YENDOR && !obj->known)
++        || (ext_owned_obj(obj) && ext_ask(EXT_INVOKABLE, obj->otyp, 0, (genericptr_t) 0)))
+         return GETOBJ_SUGGEST;
+ 
+     /* synonym for apply, though actually invoking it will do different things
+@@ -2136,6 +2146,19 @@
+     if (!obj) {
+         impossible("arti_invoke without obj");
+         return ECMD_OK;
++    }
++    /* Phase II: invoking a module's invokable type is its module's
++       object_used "invoke" (API.md section 3); unhandled, nothing happens */
++    if (ext_owned_obj(obj) && ext_ask(EXT_INVOKABLE, obj->otyp, 0, (genericptr_t) 0)) {
++        switch (ext_hook(EXT_OBJECT_USED, 0, 0, (genericptr_t) obj, "invoke")) {
++        case 0:
++            pline1(nothing_happens);
++            break;
++        case 2:
++            useup(obj);
++            break;
++        }
++        return ECMD_TIME;
+     }
+     oart = get_artifact(obj);
+     if (oart == &artilist[ART_NONARTIFACT] || !oart->inv_prop) {
+--- a/src/dothrow.c
++++ b/src/dothrow.c
+@@ -920,7 +920,8 @@
+        has a first-time entry message, or leaving shop with unpaid goods */
+     check_special_room(FALSE);
+ 
+-    if (is_pool(x, y) && !u.uinwater) {
++    /* (Phase II: a level's floatState square holds the hero up) */
++    if (is_pool(x, y) && !u.uinwater && !ext_ask(EXT_FLOAT_AT, x, y, (genericptr_t) 0)) {
+         if (is_waterwall(x, y) || !(Levitation || Flying || Wwalking)) {
+             /* couldn't move while hurtling; allow movement now so that
+                drown() will give a chance to crawl out of pool and survive */

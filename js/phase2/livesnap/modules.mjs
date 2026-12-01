@@ -43,9 +43,7 @@ export function addModuleRecords(session, record, keys) {
         monsterTypes: [...t.monsters.keys()].map((id, i) => ({ key: `mod:${id}`, like: likeKey('monsters', i) })),
         artifactTypes: loaded.flatMap(({ ns }) => (ns.content?.artifacts ?? []).map((a) => ({ key: `mod:${a.id}` }))),
     };
-    // Module artifacts are not built yet (content.mjs): none has ever existed.
-    const { artifacts } = parts.global.progress, flags = Object.keys(Object.values(artifacts)[0] ?? {});
-    for (const { key } of parts.global.extensions[MODULES].artifactTypes) artifacts[key] = Object.fromEntries(flags.map((f) => [f, false]));
+    // (progress.artifacts holds the module artifacts too: livesnap/dungeon.mjs, by c-state artifactKey)
     let anyDescriptions = false;
     for (const [id, part] of Object.entries(parts)) {
         const ledger = /^level:(\d+)$/.exec(id)?.[1];

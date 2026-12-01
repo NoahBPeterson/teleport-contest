@@ -20,7 +20,7 @@ import { runSelector } from './selector.mjs';
 import { replacedDungeonLua } from './dungeon.mjs';
 import { buildTypes, COLORS } from './content.mjs';
 import { builderApi } from './des.mjs';
-import { worldOf, runtimeOps } from './ops.mjs';
+import { worldOf, runtimeOps, landTransfer } from './ops.mjs';
 
 /** Events a module may listen to, and how a listener's answer ends the loop (API.md §3). */
 const EVENTS = {
@@ -44,7 +44,10 @@ export class ExtensionHost {
         this.loaded = [];                    // enabled modules, once imported: {listing, ns, state, definition}
         this.branch = null;                  // the loaded definition that replaces Sokoban, if any
         this.listeners = Object.fromEntries(Object.keys(EVENTS).map((e) => [e, []]));
-        this.types = { objects: new Map(), monsters: new Map(), likeOtyp: [], likePm: [] }; // content.mjs
+        this.types = { objects: new Map(), monsters: new Map(), artifacts: new Map(), likeOtyp: [], likePm: [], byIndex: new Map() }; // content.mjs
+        this.transfer = null;                // a pending api.transfer: {at, level}, landed by EXT_LANDING (ops.mjs)
+        this.doorLine = null;                // door_message: the next door line's {x, y, action, command}; then its rewording
+        this.skipAfter = null;               // monster_action: the monster whose "before" replaced its turn
         this.descriptions = new Map();       // ledger -> Map "x,y" -> map description (des.mjs)
         this.cmods = null;                   // the transpiled modules the host calls, once loaded
         this.world = null;                   // ops.mjs worldOf(): views of the C state
@@ -61,7 +64,8 @@ export class ExtensionHost {
         if (!this.cmods) {
             const names = ['termcap', 'wintty', 'windows', 'nhprop', 'display', 'nhmacro', 'objects', 'monst', 'decl',
                 'mondata', 'lapi', 'lauxlib', 'dungeon', 'rnd', 'teleport', 'dothrow', 'mkobj', 'cmd', 'pline', 'attrib',
-                'stairs', 'trap', 'vision', 'mkmaze', 'steed'];
+                'stairs', 'trap', 'vision', 'mkmaze', 'steed', 'artifact', 'invent', 'do_name', 'shk', 'makemon', 'dog',
+                'mon', 'steal', 'monmove', 'do', 'nhmacrofn', 'dig', 'hack', 'objnam'];
             const mods = yield* awaitPromise(Promise.all(names.map((n) => this.graph.load(`${n}.js`))));
             this.cmods = Object.fromEntries(names.map((n, i) => [n, mods[i]]));
             this.cmods.NHM = this.cmods.nhmacro;
@@ -130,8 +134,39 @@ export class ExtensionHost {
             return (yield* this.dispatch('hero_attack_monster', target)) === false ? 1 : 0;
         }
         case NHC.EXT_OBJECT_USED: {
-            const r = yield* this.dispatch('object_used', { ...w.objView(p), how: cptr.cstr(s) });
+            const how = cptr.cstr(s);
+            const r = yield* this.dispatch('object_used', { ...w.objView(p), how }, how === 'loot' || how === 'broken');
             return r === true ? 1 : r === 'used_up' ? 2 : 0;
+        }
+        case NHC.EXT_HERO_CLIMB: {
+            const [x, y] = w.heroAt();
+            return (yield* this.dispatch('hero_climb', { at: { x, y }, level: w.heroView().level })) === false ? 1 : 0;
+        }
+        case NHC.EXT_LANDING: yield* landTransfer(this); return 0;
+        case NHC.EXT_PICK_LOCK: {
+            const tool = s ? w.objView(s) : null; // s carries the tool's obj pointer (lock.c ext_pick_lock)
+            const event = p ? { tool, target: 'box', x: a, y: b, object: w.objView(p) } : { tool, target: 'door', x: a, y: b };
+            return (yield* this.dispatch('pick_lock', event)) === false ? 1 : 0;
+        }
+        case NHC.EXT_PICKUP: yield* this.dispatch('pickup', { ...w.objView(p), quantity: a }); return 0;
+        case NHC.EXT_MON_ACTION: {
+            if (!this.listeners.monster_action.length) return 0;
+            if (a === 1 && this.skipAfter && cptr.eq(this.skipAfter, p)) return 0; // its "before" took the turn: no "after"
+            const r = yield* this.dispatch('monster_action', { ...w.monView(p), phase: a ? 'after' : 'before' });
+            this.skipAfter = !a && r === false ? p : null;
+            return !a && r === false ? 1 : 0;
+        }
+        case NHC.EXT_MON_ATTACK_HERO:
+            return (yield* this.dispatch('monster_attack_hero', { ...w.monView(p), slot: a })) === false ? 1 : 0;
+        case NHC.EXT_MON_KILLED: yield* this.dispatch('monster_killed', { ...w.monView(p), how: cptr.cstr(s) }); return 0;
+        case NHC.EXT_DOOR_MESSAGE: {
+            const ctx = this.doorLine;
+            this.doorLine = null; // one line per door context
+            const r = yield* this.dispatch('door_message', { x: ctx.x, y: ctx.y, level: w.heroView().level,
+                action: ctx.action, command: ctx.command, message: cptr.cstr(s) });
+            if (r === undefined) return 0;
+            this.doorLine = { text: r };
+            return 1;
         }
         }
         return 0;
@@ -142,8 +177,8 @@ export class ExtensionHost {
      * registration order, each with its own copy of the payload, until the
      * event's stop rule (EVENTS) is met. Returns the deciding answer.
      */
-    *dispatch(event, payload) {
-        const rule = EVENTS[event];
+    *dispatch(event, payload, observe = false) {
+        const rule = observe ? 'all' : EVENTS[event];
         for (const { mod, callback } of this.listeners[event]) {
             let r;
             try {
@@ -170,8 +205,33 @@ export class ExtensionHost {
         case NHC.EXT_LIKE_PM: return t.likePm[a - NHC.NUMMONS] ?? a;
         case NHC.EXT_MAP_GLYPH: return this.mapGlyph(a, b, p);
         case NHC.EXT_FLUSH: this.reflections.markForFlush(); return 0;
+        case NHC.EXT_NARTI: return t.artifacts.size;
+        case NHC.EXT_FLOAT_AT: return this.floatAt(a, b) ? 1 : 0;
+        case NHC.EXT_NO_HOLD: return t.byIndex.get(`objects:${a}`)?.spec.holds === false ? 1 : 0;
+        case NHC.EXT_NOVEL: return t.byIndex.get(`objects:${a}`)?.like === NHC.SPE_NOVEL ? 1 : 0;
+        case NHC.EXT_INVOKABLE: return t.byIndex.get(`objects:${a}`)?.spec.invokable === true ? 1 : 0;
+        case NHC.EXT_ARTI_KNOWN: return t.byIndex.get(`artifacts:${a}`)?.spec.identified === true ? 1 : 0;
+        case NHC.EXT_DOOR_CTX: { // DOORMSG (extmod.h): set, end, or "is a door line pending?"
+            if (p) {
+                const [action, command] = this.graph.cptr.cstr(p).split('/');
+                this.doorLine = this.listeners.door_message.length ? { x: a, y: b, action, command } : null;
+            } else if (a === -1) this.doorLine = null;
+            return this.doorLine?.action ? 1 : 0;
+        }
         default: return 0;
         }
+    }
+
+    /**
+     * A level's floatState (API.md "level.floatState"): the integer square
+     * api.state.get(floatState) holds on the hero's level supports the hero.
+     */
+    floatAt(x, y) {
+        const level = this.branch && this.world && this.branch.levels.find((lv) => lv.id === this.world.heroView().level);
+        const at = level?.floatState && this.loaded.find((m) => m.definition === this.branch).state.get(level.floatState);
+        if (!at) return false;
+        const [fx, fy] = JSON.parse(at) ?? [];
+        return Number.isInteger(fx) && Number.isInteger(fy) && fx === x && fy === y && this.world.onMap(fx, fy);
     }
 
     /** ext_text: a string for C, or null. */
@@ -187,6 +247,16 @@ export class ExtensionHost {
         if (q === NHC.EXT_MAP_TEXT) { // farlook of a described square (API.md "api.des.map_description")
             const d = this.descriptionAt(a >> 8, a & 0xff);
             return d ? cptr.lit(d.text) : null;
+        }
+        const named = (text) => (typeof text === 'string' ? cptr.lit(text) : null);
+        switch (q) {
+        case NHC.EXT_FIXED_TEXT: return named(this.types.byIndex.get(`objects:${a}`)?.spec.fixed); // API.md "fixed"
+        case NHC.EXT_KILLER: return named(this.types.byIndex.get(`monsters:${a}`)?.spec.killer);   // API.md "killer"
+        case NHC.EXT_WATER_NAME: { // API.md "level.waterNames"
+            const x = a >> 8, y = a & 0xff, level = this.branch?.levels.find((lv) => lv.id === this.world?.heroView().level);
+            return named(level?.waterNames?.find(({ area: r }) => !r || (x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3]))?.name);
+        }
+        case NHC.EXT_DOOR_TEXT: { const text = this.doorLine?.text; this.doorLine = null; return named(text); }
         }
         return null;
     }
@@ -333,7 +403,7 @@ export class ExtensionHost {
     api(mod) {
         const host = this;
         return {
-            ...runtimeOps(host),
+            ...runtimeOps(host, mod),
             rn2: (n) => host.cmods.rnd.rn2(n),
             on(event, callback) {
                 if (!(event in EVENTS) || typeof callback !== 'function') throw new TypeError(`api.on: no event '${event}'`);

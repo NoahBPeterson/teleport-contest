@@ -33,42 +33,43 @@ export function builderApi(host, mod, api, L) {
     const { cptr, FLD } = host.graph;
     const { lapi, lauxlib, decl, dungeon } = host.cmods;
 
-    /** Push a JS value as the Lua value a .lua script would have written. */
-    function* push(v) {
+    /** Push a JS value as the Lua value a .lua script would have written (a function: for `op`'s callback). */
+    function* push(v, op) {
         if (v === null || v === undefined) return yield* lapi.lua_pushnil(L);
         if (v instanceof Selection) return yield* lapi.lua_rawgeti(L, LUA_REGISTRYINDEX, BigInt(v.ref));
         switch (typeof v) {
         case 'boolean': return yield* lapi.lua_pushboolean(L, v ? 1 : 0);
         case 'number': return Number.isInteger(v) ? yield* lapi.lua_pushinteger(L, BigInt(v)) : yield* lapi.lua_pushnumber(L, v);
         case 'string': return yield* lapi.lua_pushstring(L, cptr.lit(v));
-        case 'function': return yield* lapi.lua_pushcclosure(L, callback(v), 0);
+        case 'function': return yield* lapi.lua_pushcclosure(L, callback(v, op), 0);
         }
         if (Array.isArray(v)) {
             yield* lapi.lua_createtable(L, v.length, 0);
-            for (const [i, x] of v.entries()) { yield* push(x); yield* lapi.lua_rawseti(L, -2, BigInt(i + 1)); }
+            for (const [i, x] of v.entries()) { yield* push(x, op); yield* lapi.lua_rawseti(L, -2, BigInt(i + 1)); }
             return;
         }
         const keys = Object.keys(v);
         yield* lapi.lua_createtable(L, 0, keys.length);
-        for (const k of keys) { yield* push(v[k]); yield* lapi.lua_setfield(L, -2, cptr.lit(k)); }
+        for (const k of keys) { yield* push(v[k], op); yield* lapi.lua_setfield(L, -2, cptr.lit(k)); }
     }
 
     /**
      * A `contents` / `inventory` callback as a Lua C function: Lua calls it
-     * with the new object or monster, and the module's (async) function runs
+     * with the new object (a monster's inventory function gets no argument:
+     * the new monster heads fmon), and the module's (async) function runs
      * to completion there, so its coordinate-less des.object calls go into
      * that container or monster as in Lua.
      */
-    const callback = (fn) => function* () {
-        yield* runModule(() => fn(objectView(1)));
+    const callback = (fn, op) => function* () {
+        yield* runModule(() => fn(op === 'monster' ? host.world.monView(host.world.monsters()[0]) : objectView(1)));
         return 0;
     };
 
-    /** The ObjectView of the obj userdata at stack index i ({ oid } for now; plan P3/P4 c.mjs). */
+    /** The ObjectView of the obj userdata at stack index i. */
     function objectView(i) {
         const lo = lapi.lua_touserdata(L, i);        // struct _lua_obj { int state; struct obj *obj; }
         const obj = lo && cptr.ldPtro(lo, 8);
-        return obj ? { oid: cptr.ldI32o(obj, FLD.obj_o_id) } : null;
+        return obj ? host.world.objView(obj) : null;
     }
 
     /** Module ids become their type's name, which NetHack's own lookups find. */
@@ -83,7 +84,8 @@ export function builderApi(host, mod, api, L) {
         const top = lapi.lua_gettop(L);
         yield* lapi.lua_getglobal(L, cptr.lit(table));
         yield* lapi.lua_getfield(L, -1, cptr.lit(name));
-        for (const a of args) yield* push(a);
+        const lastMonster = host.world.monsters()[0];
+        for (const a of args) yield* push(a, name);
         const status = yield* lapi.lua_pcallk(L, args.length, 1, 0, 0n, null);
         try {
             if (status !== 0) {
@@ -91,6 +93,10 @@ export function builderApi(host, mod, api, L) {
                 throw new TypeError(`api.${table}.${name}: ${msg ? cptr.cstr(msg) : 'error'}`);
             }
             if (table === 'selection') return new Selection(yield* lauxlib.luaL_ref(L, LUA_REGISTRYINDEX));
+            if (name === 'monster') { // the monster it made heads fmon (API.md "api.des.monster" returns its view)
+                const m = host.world.monsters()[0];
+                return m && !(lastMonster && cptr.eq(m, lastMonster)) ? host.world.monView(m) : null;
+            }
             return name === 'object' ? objectView(-1) : undefined;
         } finally {
             yield* lapi.lua_settop(L, top);

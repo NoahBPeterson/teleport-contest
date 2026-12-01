@@ -119,7 +119,7 @@ export function objectRecord(ctx, obj) {
         quantity: cs.int64(obj, F.obj_quan),
         weight: cs.u32(obj, F.obj_owt),
         inventoryLetter: cs.u8(obj, F.obj_invlet) ? String.fromCharCode(cs.u8(obj, F.obj_invlet)) : '',
-        artifact: artifact ? cs.cstr(cs.c.artifact.artiname(artifact)) : null,
+        artifact: artifact ? cs.artifactKey(artifact) : null,
         age: cs.int64(obj, F.obj_age),
         wornMask: migrating ? '0' : cs.int64(obj, F.obj_owornmask),
         propertiesMask: '0',
@@ -357,7 +357,7 @@ export function restoreObject(ctx, obj, r) {
     cs.setI64(obj, F.obj_quan, r.quantity);
     cs.setI32(obj, F.obj_owt, r.weight);
     cs.setI8(obj, F.obj_invlet, r.inventoryLetter.charCodeAt(0) || 0);
-    cs.setI8(obj, F.obj_oartifact, r.artifact ? artifactIndex(cs, r.artifact) : 0);
+    cs.setI8(obj, F.obj_oartifact, r.artifact ? cs.artifactIndex(r.artifact) : 0);
     cs.setI64(obj, F.obj_age, r.age);
     cs.setI64(obj, F.obj_owornmask, r.wornMask);
     cs.setI32(obj, F.obj_oeaten, r.nutritionRemaining);
@@ -413,11 +413,6 @@ export function restoreObject(ctx, obj, r) {
     }
 }
 
-/** artilist[] index of an artifact key: artiname() reversed. */
-function artifactIndex(cs, key) {
-    for (let i = 1; i <= cs.NHC.NROFARTIFACTS; i++) if (cs.cstr(cs.c.artifact.artiname(i)) === key) return i;
-    return 0;
-}
 
 /**
  * corpsenm of a type whose record does not carry it, as mksobj() (mkobj.c)

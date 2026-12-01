@@ -53,6 +53,15 @@ export class CState {
             for (const [id, t] of types?.[table] ?? []) if (t.index === index) return `mod:${id}`;
             return null;
         };
+        // Module artifacts follow NetHack's in artilist[] (content.mjs); a record keys them `mod:<id>`.
+        this.numArtifacts = this.NHC.NROFARTIFACTS + (types?.artifacts.size ?? 0);
+        /** An artifact's record key: its name, or `mod:<id>` for a module's. */
+        this.artifactKey = (a) => this.moduleKey('artifacts', a) ?? this.cstr(c.artifact.artiname(a));
+        /** artilist[] index of an artifact key (artifactKey reversed); 0 if none. */
+        this.artifactIndex = (key) => {
+            for (let a = 1; a <= this.numArtifacts; a++) if (this.artifactKey(a) === key) return a;
+            return 0;
+        };
     }
 
     // ---- scalars: (struct pointer, field offset) ----------------------------
