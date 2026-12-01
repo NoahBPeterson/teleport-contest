@@ -2,7 +2,7 @@
 //
 // The barrel that makes one module graph serve unlimited games.
 //
-// captureAll() records the pristine state of all 146 stateful generated
+// captureAll() records the pristine state of all 147 stateful generated
 // modules plus js/cptr.js. It MUST be called once, after the graph has finished
 // evaluating and before any game runs — js/boot/reset-realm.mjs does that.
 // resetAll() puts every one of them back.
@@ -62,17 +62,17 @@ import * as M44 from './posixregex.js';
 import * as M45 from './cfgfiles.js';
 import * as M46 from './nhlua.js';
 import * as M47 from './ldblib.js';
-import * as M48 from './lparser.js';
-import * as M49 from './ltable.js';
-import * as M50 from './lvm.js';
-import * as M51 from './lgc.js';
+import * as M48 from './ldebug.js';
+import * as M49 from './lgc.js';
+import * as M50 from './lobject.js';
+import * as M51 from './lparser.js';
 import * as M52 from './ltm.js';
-import * as M53 from './ldebug.js';
-import * as M54 from './lopcodes.js';
-import * as M55 from './lobject.js';
+import * as M53 from './lvm.js';
+import * as M54 from './ltable.js';
+import * as M55 from './llex.js';
 import * as M56 from './lctype.js';
 import * as M57 from './lcode.js';
-import * as M58 from './llex.js';
+import * as M58 from './lopcodes.js';
 import * as M59 from './lauxlib.js';
 import * as M60 from './lapi.js';
 import * as M61 from './topl.js';
@@ -150,15 +150,16 @@ import * as M132 from './write.js';
 import * as M133 from './mail.js';
 import * as M134 from './iactions.js';
 import * as M135 from './rip.js';
-import * as M136 from './lutf8lib.js';
-import * as M137 from './lmathlib.js';
-import * as M138 from './lstrlib.js';
-import * as M139 from './loslib.js';
-import * as M140 from './ltablib.js';
-import * as M141 from './lcorolib.js';
-import * as M142 from './lbaselib.js';
-import * as M143 from './earlyarg.js';
-import * as M144 from './u_init.js';
+import * as M136 from './ldump.js';
+import * as M137 from './lutf8lib.js';
+import * as M138 from './lmathlib.js';
+import * as M139 from './lstrlib.js';
+import * as M140 from './loslib.js';
+import * as M141 from './ltablib.js';
+import * as M142 from './lcorolib.js';
+import * as M143 from './lbaselib.js';
+import * as M144 from './earlyarg.js';
+import * as M145 from './u_init.js';
 import * as MENTRY from './unixmain.js';
 import * as cptr from '../cptr.js';
 
@@ -212,17 +213,17 @@ const MODULES = [
     ['cfgfiles.js', M45],
     ['nhlua.js', M46],
     ['ldblib.js', M47],
-    ['lparser.js', M48],
-    ['ltable.js', M49],
-    ['lvm.js', M50],
-    ['lgc.js', M51],
+    ['ldebug.js', M48],
+    ['lgc.js', M49],
+    ['lobject.js', M50],
+    ['lparser.js', M51],
     ['ltm.js', M52],
-    ['ldebug.js', M53],
-    ['lopcodes.js', M54],
-    ['lobject.js', M55],
+    ['lvm.js', M53],
+    ['ltable.js', M54],
+    ['llex.js', M55],
     ['lctype.js', M56],
     ['lcode.js', M57],
-    ['llex.js', M58],
+    ['lopcodes.js', M58],
     ['lauxlib.js', M59],
     ['lapi.js', M60],
     ['topl.js', M61],
@@ -300,15 +301,16 @@ const MODULES = [
     ['mail.js', M133],
     ['iactions.js', M134],
     ['rip.js', M135],
-    ['lutf8lib.js', M136],
-    ['lmathlib.js', M137],
-    ['lstrlib.js', M138],
-    ['loslib.js', M139],
-    ['ltablib.js', M140],
-    ['lcorolib.js', M141],
-    ['lbaselib.js', M142],
-    ['earlyarg.js', M143],
-    ['u_init.js', M144],
+    ['ldump.js', M136],
+    ['lutf8lib.js', M137],
+    ['lmathlib.js', M138],
+    ['lstrlib.js', M139],
+    ['loslib.js', M140],
+    ['ltablib.js', M141],
+    ['lcorolib.js', M142],
+    ['lbaselib.js', M143],
+    ['earlyarg.js', M144],
+    ['u_init.js', M145],
 ];
 
 // ---------------------------------------------------------------- snapshot --
