@@ -72,6 +72,7 @@ const charKey = (c) => (c ? String.fromCharCode(c) : '');
 /** d_flags (dungeon.h): town, hellish, maze_like, rogue_like bits 0-3, align bits 4-6, unconnected bit 7. */
 const dFlags = (f) => ({ hellish: !!(f & 2), mazeLike: !!(f & 4), rogueLike: !!(f & 8), unconnected: !!(f & 0x80) });
 
+/** DungeonState (FIELDS.md 11.1): dungeons, branches, special levels, generated levels and anchors. */
 export function dungeonState({ cs }) {
     const { FLD, decl: { svd, svb, svs, svn, svl, svm, svi } } = cs;
     const dungeonCount = cs.i32(svn, 0); // svn.n_dgns
@@ -214,6 +215,7 @@ function monsterVitality(cs, mvitals) {
     return out;
 }
 
+/** KnowledgeState (11.2): object type knowledge and discoveries, level overview (mapseen), egg knowledge. */
 export function knowledgeState({ cs }) {
     const { FLD, NHC, decl: { svd, svm } } = cs;
     const objectTypeKnowledge = {};
@@ -295,6 +297,7 @@ function artifactTables(cs) {
     return { artiexist: live[1], artidisco: live[2] };
 }
 
+/** ProgressState (11.3): quest status, artifacts, remaining oracles, monster vitality (mvitals), castle tune, killers. */
 export function progressState({ cs }) {
     const { FLD, NHC, decl: { svq, svm, svo, go, svt, svk } } = cs;
     const q = cs.u32(svq, 0), bits = (at, width) => (q >>> at) & ((1 << width) - 1); // svq.quest_status bitfields
@@ -341,6 +344,7 @@ export function progressState({ cs }) {
     };
 }
 
+/** StaticOverlays (11.4): fruits, and the object and appearance definitions as this game has them (shuffles, colors). */
 export function staticOverlays({ cs }) {
     const { FLD, NHC, decl: { gf, c_obj_colors } } = cs;
     const fruits = [...cs.chain(cs.ptr(gf, FLD.instance_globals_f_ffruit), FLD.fruit_nextf)]
@@ -386,6 +390,7 @@ function directionBehavior(cs, oc) {
     return !modes.length ? 'none' : modes.length < 3 ? modes.join(' and ') : 'piercing, slashing, and whacking';
 }
 
+/** ScriptState (11.5): Lua callback registrations, whether the tutorial transition is still available, whether quest text is loaded. */
 export function scriptState({ cs }) {
     const { FLD, decl: { nhcb_counts, flags, u, svq, svd } } = cs;
     // nhcore_call_available[] (nhlua.c) is out of reach: the tutorial hooks are spent once the

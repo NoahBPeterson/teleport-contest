@@ -67,6 +67,7 @@ function writeOptions(cs, group, record = {}) {
     }
 }
 
+/** The presentation document of the live game (export); restorePresentation() is its inverse. */
 export function presentationDocument({ cs, session }) {
     const { FLD, NHC, decl: { gs, gt, gb, gn, svm, flags } } = cs;
     const tty = cs.c.wintty.ttyDisplay;

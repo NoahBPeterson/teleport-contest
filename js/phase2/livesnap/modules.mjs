@@ -64,8 +64,12 @@ export function addModuleRecords(session, record, keys) {
 export const recordModuleIds = (record) => (record.config?.jsModules ?? []).map((m) => m.id);
 
 /**
- * After the C state is restored: each module's state is the saved entry,
- * wholesale, and the levels' map descriptions are the saved ones.
+ * Import: each module's state is the saved entry, wholesale, and the levels'
+ * map descriptions are the saved ones. session.mjs calls this once the boot
+ * has loaded the modules and before the C state is restored (import.mjs),
+ * so the redraw at the end of the import already draws the saved
+ * descriptions. Refuses a record whose module identities or state versions
+ * differ from the loaded modules'.
  */
 export function restoreModuleRecords(session, record) {
     const host = session.host, ext = record.game.parts.global.extensions?.[MODULES];

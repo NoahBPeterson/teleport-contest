@@ -2,9 +2,15 @@
 // columns and hero memory, rooms, doors, level flags, hero track, arrival and
 // special-level state. Its entities and ordering come from entities.mjs.
 //
-// Only the current level is exported for now: its data is live in C globals
-// (svl.level, svr.rooms, svd.doors, ...). Each writer takes the C structure it
-// reads as an argument so an off-level export can hand it a restored level.
+// A level document is always written from the live level structures in C
+// globals (svl.level, svr.rooms, svd.doors, ...). The hero's level is live
+// already; each other generated level is read from its level file into those
+// structures first (withLevelLoaded, called by export.mjs addInactiveLevels)
+// and the game put back exactly afterwards.
+//
+// Import goes the other way (restoreLevel, saveLevelFile): each inactive level
+// is built in the live structures and saved to its level file as leaving it
+// would, then the hero's level is built last.
 
 /** C modules these writers call into (cs.c.<name>). */
 export const C_MODULES = ['dungeon', 'cmd', 'track', 'worm', 'drawing', 'files', 'save', 'restore', 'vision'];

@@ -6,6 +6,16 @@
 // getchar() wants a key; js/boot/main-thread-engine.mjs runs that build on the
 // calling thread with no worker. This file wraps that engine and turns each
 // pause into an observation: {phase, turn, screen, rng, animationFrames}.
+//
+// How it fits (js/PHASE2.md has the full map):
+//   phase2-adapter.mjs -> GameSession.launch / resume
+//   step(key) -> UndoHistory.key (undo.mjs) decides undo, redo or a game key;
+//                a game key comes back here through send()
+//   undo points: boundary() / restoreBoundary() with Snapshots (snapshot.mjs)
+//   Livesnap: exportLivesnap() (livesnap/export.mjs); resume() boots a game
+//             and overwrites it (livesnap/import.mjs, livesnap/modules.mjs)
+//   extensions: a module listing (ext/loader.mjs) and, per engine, an
+//               ExtensionHost (ext/host.mjs) made in _attach()
 
 import { MainThreadEngine } from '../boot/main-thread-engine.mjs';
 import { asRecorded, decodeFrame } from './screen.mjs';
@@ -33,6 +43,11 @@ function canonicalRngCall(line) {
     return m ? `${m[1]}(${m[2].replace(/\s+/g, '')})=${m[3]}` : null;
 }
 
+/**
+ * One Phase II game. The judge sees only step, exportLivesnap and close
+ * (phase2-adapter.mjs judgeFacing); the methods under "the game, as undo.mjs
+ * drives it" are the interface UndoHistory uses.
+ */
 export class GameSession {
     /**
      * Boot a new game and run it to its first key request.
@@ -61,6 +76,7 @@ export class GameSession {
         return { session, observation: session.history.begin(obs) };
     }
 
+    /** Use launch() or resume(); the engine is booted by _startEngine(). */
     constructor(config, storage) {
         this.config = config;
         // `mods` is for the extension host, not NetHack (mods-option.mjs).
@@ -159,6 +175,7 @@ export class GameSession {
         return exportLivesnap(this);
     }
 
+    /** End the game: the engine is answered with EOF so its C stack unwinds (MainThreadEngine.stop). */
     async close() {
         if (this.engine) await this.engine.stop();
         this.engine = null;
@@ -209,6 +226,7 @@ export class GameSession {
         this.countTyped = false;
     }
 
+    /** Feed a move's recorded ops to the game again; UNDO_MARK raises the undo conduct as it did then. */
     async _replay(ops) {
         for (const op of ops) {
             if (op === UNDO_MARK) this.raiseUndoConduct();
@@ -245,6 +263,7 @@ export class GameSession {
         return cptr.ld1uo(gc, FLD.instance_globals_c_Cmd + FLD.cmd_swap_yz) ? 0x19 : 0x1a;
     }
 
+    /** Whether number_pad is on (iflags.num_pad): counts are then typed after `n`. */
     numberPad() {
         if (!this.graph) return false;
         const { cptr, FLD, decl: { iflags } } = this.graph;
@@ -260,6 +279,7 @@ export class GameSession {
 
     // ---- reading the game's state ----------------------------------------
 
+    /** The observation for an engine frame {screen, cx, cy, anim}; consumes the new PRNG calls. */
     _observe(frame) {
         const phase = this._phase();
         this.lastPhase = phase;
@@ -282,12 +302,14 @@ export class GameSession {
         return readingCommand && !this.countTyped ? 'command' : 'prompt';
     }
 
+    /** The observation's `turn`: svm.moves. */
     _moves() {
         if (!this.graph) return 0;
         const { cptr, FLD, decl: { svm } } = this.graph;
         return Number(cptr.ldI64o(svm, FLD.instance_globals_saved_m_moves));
     }
 
+    /** The PRNG calls logged since the last observation, in the judge's spelling. */
     _newRngCalls() {
         if (!this.graph) return [];
         // A game that just ended has given its graph back; the engine kept the log.

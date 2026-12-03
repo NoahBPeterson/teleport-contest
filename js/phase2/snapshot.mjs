@@ -30,6 +30,12 @@
 
 const PAGE = 4096;
 
+/**
+ * The undo points of one engine. session.mjs opens it in _attach() (before
+ * main() runs), calls capture(j) at each boundary reached by play
+ * (GameSession.boundary), and nearest() + restore() to go back
+ * (GameSession.restoreBoundary).
+ */
 export class Snapshots {
     /** @param {object} graph the session's graph view (harness graphView + vfs), still pristine */
     static async open(graph, host) {
@@ -38,6 +44,7 @@ export class Snapshots {
         return new Snapshots(graph, host, mods, barrel.S);
     }
 
+    /** mods: the generated modules with resetify hooks (__reset.js statefulModules); S: its snapshot helper. */
     constructor(graph, host, mods, S) {
         this.graph = graph;
         this.host = host;
@@ -69,7 +76,12 @@ export class Snapshots {
         return cptr.ld1uo(gc, FLD.instance_globals_c_Cmd + FLD.cmd_num_pad);
     }
 
-    /** Start keeping whatever `v` is (a buffer, pointer, box, or array of those). */
+    /**
+     * Start keeping whatever `v` is (a buffer, pointer, box, or array of
+     * those), first seen at boundary j. `deep`: a module binding's first
+     * capture, whose JS arrays are walked as rows/pointers rather than kept
+     * as versioned arrays themselves.
+     */
     _see(v, j, deep) {
         if (v === null || typeof v !== 'object') return;
         if (ArrayBuffer.isView(v)) {

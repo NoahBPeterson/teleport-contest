@@ -4,6 +4,8 @@
 // sessions: rows separated by '\n', SGR escapes for color and attributes,
 // ESC[nC to skip blank columns, and SO/SI around DEC line-drawing characters.
 // Phase II wants a closed 24×80 grid of {ch, color, attr} plus the cursor.
+// session.mjs _observe() runs every frame through asRecorded() and then
+// decodeFrame(), for the observation's `screen` and each animation frame.
 
 const ROWS = 24;
 const COLS = 80;

@@ -8,14 +8,16 @@
 // svl, ...), the static tables in monst.js (mons) and objects.js (objects,
 // obj_descr).
 //
-// Each game runs in its own copy of that module graph (js/boot/reset-realm.mjs
-// forks one per game, js/cptr.js included), so everything here is reached
-// through the graph view the harness hands the session (harness.mjs
-// graphView), never through a plain import, which would see another copy.
+// Each game runs in a module graph of its own (js/boot/reset-realm.mjs: in
+// Node a forked copy of the generated modules, js/cptr.js included, reset
+// between games), so everything here is reached through the graph view the
+// harness hands the session (harness-y.mjs graphView), never through a plain
+// import, which would see another copy.
 //
 // Livesnap export (export.mjs and its section writers) reads through a CState;
 // Livesnap import writes through one.
 
+/** Typed access to one game's C memory and tables (see the header). */
 export class CState {
     /**
      * @param {object} graph  harness graphView: {decl, cptr, FLD, NHC, load}

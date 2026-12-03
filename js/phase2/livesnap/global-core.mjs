@@ -31,6 +31,7 @@ const burdenKey = (cs, n) => cs.strField(cs.c.botl.enc_stat, 8 * n).toLowerCase(
 
 // ---- 4.2 identity, 4.3 time ---------------------------------------------------
 
+/** IdentityState (4.2): the game id and the next-id counters. */
 export function identityState({ cs, session }) {
     const { decl, FLD } = cs;
     const nextEntity = String(cs.u32(decl.svc, at(cs, 'context_info_ident'))); // svc.context.ident
@@ -46,6 +47,7 @@ export function identityState({ cs, session }) {
     };
 }
 
+/** TimeState (4.3): moves and the birth instant; the Phase II clock is pinned. */
 export function timeState({ cs }) {
     const moves = cs.int64(cs.decl.svm, cs.FLD.instance_globals_saved_m_moves);
     return {
@@ -88,6 +90,7 @@ function rngContexts(cs) {
     return found;
 }
 
+/** RngState (4.4): the core and display ISAAC64 streams, plus the reserved lua stream. */
 export function rngState({ cs, session }) {
     const [core, display] = rngContexts(cs);
     return {
@@ -99,6 +102,7 @@ export function rngState({ cs, session }) {
 
 // ---- 4.5 player -----------------------------------------------------------------
 
+/** PlayerIdentity (4.5): name, role, race, gender, alignment and the other character choices. */
 export function playerIdentity({ cs, session }) {
     const { decl, FLD } = cs;
     const { genders, aligns } = cs.c.role;
@@ -183,6 +187,7 @@ const DISCLOSURE = { '-': 'never', '+': 'always', y: 'prompt yes', n: 'prompt no
 /** plinemsg_type.msgtype (MSGTYP_NORMAL, NOREP, NOSHOW, STOP) as MessageRule actions. */
 const MSGTYPE_ACTIONS = ['show', 'suppress repeats', 'hide', 'stop for acknowledgement'];
 
+/** GameplayFlags (4.6): the options and flags in flags, iflags and a11y that affect play. */
 export function gameplayFlags({ cs }) {
     const { decl, FLD } = cs;
     const { flags, iflags, a11y } = decl;
@@ -321,6 +326,7 @@ const ENGRAVING_TYPES = ['none', 'dust', 'engraving', 'burn', 'mark', 'blood', '
 const WARN_TRAITS = [[2, 'undead'], [4, 'werecreature'], [8, 'human'], [16, 'elf'], [32, 'dwarf'],
     [64, 'gnome'], [128, 'orc'], [256, 'demon'], [8192, 'giant']];
 
+/** CommandContextState (12.1): svc.context and the other command-boundary state. */
 export function commandContext(ctx) {
     const { cs } = ctx;
     const { decl, FLD: F } = cs;
@@ -530,6 +536,7 @@ const MESSAGE_KINDS = ['none', 'one item here', 'tower of flame', 'caught in exp
     'object glows', 'object name only', 'okay do not die', 'back on ground', 'growl', 'hide under',
     'monster removes item', 'not a specific message'];
 
+/** HistoryState (12.2): the game log, message history (with patch 002's move numbers) and wish history. */
 export function historyState({ cs }) {
     const { decl, FLD: F } = cs;
     const gameLog = [...cs.chain(cs.ptr(decl.gg, F.instance_globals_g_gamelog), F.gamelog_line_next)].map((g) => {

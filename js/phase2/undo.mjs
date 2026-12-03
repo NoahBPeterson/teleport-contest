@@ -43,6 +43,7 @@ function extendedCommandText(obs) {
     return row.slice(2, end);
 }
 
+/** The undo history of one session: boundaries, the current point and the move being typed. */
 export class UndoHistory {
     /**
      * @param {object} game  the session's game: send(code) -> observation,
@@ -76,6 +77,13 @@ export class UndoHistory {
         return obs;
     }
 
+    /**
+     * Decide what one key is, in this order: a key before history begins or
+     * after the game ends (the game's); ^Z after an optional count (undo);
+     * Enter on `#undo [N]` / `#redo [N]` (undo, redo, or with the option off
+     * a no-op); otherwise a key for the game, which may first start a new
+     * branch, and may end the move (_moveEnded).
+     */
     async _key(code) {
         const game = this.game;
         // Before history begins (startup prompts) and after the game ends, keys
@@ -148,6 +156,11 @@ export class UndoHistory {
         return { ...b.obs, rng: [], animationFrames: [] };
     }
 
+    /**
+     * Record the boundary just reached by play. `oldest` moves up so that
+     * exactly `limit` moves (config.historyLimit) stay behind it; the game
+     * keeps an undo point there (session.mjs boundary).
+     */
     _newBoundary(obs) {
         this.boundaries.push({ ops: this.ops, obs });
         this.cur = this.boundaries.length - 1;
@@ -190,6 +203,7 @@ export class UndoHistory {
         return m[1] === '' ? 1 : Number(m[1]);
     }
 
+    /** Whether `code` extends a count at the start of the move (digits; `n` first with the number pad). */
     _isCountKey(code) {
         const isDigit = code >= 0x30 && code <= 0x39;
         if (this.game.numberPad()) return (this.typed === '' && code === 0x6e) || (/^n[0-9]*$/.test(this.typed) && isDigit);

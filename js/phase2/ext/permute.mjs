@@ -13,6 +13,14 @@
 
 const COLNO = 80, ROWNO = 21;
 
+/**
+ * api.map.permuteRectangles(rects, order, options), run as a C job on the
+ * engine's stack (ops.mjs). Steps: validate; take an image of each moving,
+ * non-stone rectangle; draw the slide (drawFrames, one tty_delay_output()
+ * frame per step); move the map data (commit); re-join walls, reset vision
+ * and redraw. Returns { ok: true }; a bad argument throws a TypeError (the
+ * api promise rejects with it).
+ */
 export function* permuteRectangles(host, rects, order, options = {}) {
     const w = host.world, { cptr, FLD, NHC, c, d } = w;
     // ---- validate

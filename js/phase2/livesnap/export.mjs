@@ -186,6 +186,7 @@ function recordConfig(config) {
     };
     if (config.unix_username !== undefined) out.unix_username = config.unix_username;
     if (config.configfile_path !== undefined) out.configfile_path = config.configfile_path;
-    // jsModules: only the enabled modules, and the key only when there is one (extension host, later).
+    // jsModules: only the enabled modules, and the key only when there is one
+    // (added afterwards by modules.mjs addModuleRecords). historyLimit: never.
     return out;
 }

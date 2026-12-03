@@ -5,13 +5,21 @@
 //   ext_hook(ev, a, b, p, s)  an event that may run module code; a generator,
 //                             so module code can print, prompt and wait
 //   ext_ask(q, a, b, p)       a synchronous query; never runs module code
-//   ext_text(q, a)            a string for C to show, or null
-// (js/boot/harness.mjs binds inert defaults, used when no module is configured.)
+//   ext_text(q, a, s)         a string for C to show, or null
+// (js/boot/harness-y.mjs binds inert defaults, used when no module is configured.)
 //
-// Each engine gets a fresh host: launch, every undo replay and every import.
-// Everything a host knows comes from the config and the keys played, so
-// replaying the keys rebuilds the same host state, module state included.
-// The imported module code is shared (loader.mjs importModule), never its state.
+// Where it fits: session.mjs _attach() makes one host per engine (launch,
+// import, and the fresh engine of undo's replay fallback). The host then
+// answers C's calls for the whole game: the selector (selector.mjs), loading
+// at newgame() (load), the replaced branch (dungeonReady, build), the
+// section 3 event hooks (event, dispatch), and drawing (mapGlyph).
+//
+// Undo: an undo restored from an undo point puts the host's own state back
+// with snapshot()/restore() (js/phase2/snapshot.mjs). A replay instead gets a
+// fresh host; everything a host knows comes from the config and the keys
+// played, so replaying the keys rebuilds the same host state, module state
+// included. The imported module code is shared (loader.mjs importModule),
+// never its state.
 
 import { importModule, checkDefinition, refuse } from './loader.mjs';
 import * as Y from '../../yield-rt.js';
@@ -22,7 +30,6 @@ import { buildTypes, COLORS } from './content.mjs';
 import { builderApi } from './des.mjs';
 import { worldOf, runtimeOps, landTransfer } from './ops.mjs';
 
-/** Events a module may listen to, and how a listener's answer ends the loop (API.md §3). */
 // attack_monster kinds (API.md): buzz() rays by abs(type) % 10, and the bhitm()
 // beams whose object names differ from their kind
 const RAYS = ['magic-missile', 'fire', 'cold', 'sleep', 'death', 'lightning', 'poison-gas', 'acid'];
@@ -30,6 +37,12 @@ const BEAMS = { 'force bolt': 'striking', 'slow monster': 'slow', 'speed monster
     'turn undead': 'turn-undead', 'make invisible': 'invisibility', 'wizard lock': 'locking', knock: 'opening',
     'extra healing': 'healing', 'full healing': 'healing' };
 
+/**
+ * Events a module may listen to, and how a listener's answer ends the loop
+ * (API.md §3; dispatch() applies it): 'false' first false stops (cmd_before
+ * also at "handled"), 'true' first true (or "used_up") stops, 'string' first
+ * non-empty string stops, 'all' every listener runs and answers are ignored.
+ */
 const EVENTS = {
     cmd_before: 'false', hero_step: 'false', hero_kick: 'false', hero_climb: 'false', pick_lock: 'false',
     monster_action: 'false', monster_attack_hero: 'false', attack_monster: 'false', hero_attack_monster: 'false',
@@ -38,6 +51,7 @@ const EVENTS = {
     hero_bump: 'all', pickup: 'all', monster_killed: 'all', level_leave: 'all', level_travel: 'all', end_turn: 'all',
 };
 
+/** The host side of the extension API for one engine (see the header). */
 export class ExtensionHost {
     /**
      * @param {object} graph  the engine's module graph (js/boot/harness.mjs graphView + setBootFile)
@@ -79,6 +93,7 @@ export class ExtensionHost {
         };
     }
 
+    /** Put back what snapshot() saved (undo restoring an undo point). */
     restore(s) {
         this.loaded.forEach((m, i) => { m.state = new Map(s.states[i]); });
         this.descriptions = new Map(s.descriptions);

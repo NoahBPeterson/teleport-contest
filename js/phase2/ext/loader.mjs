@@ -18,6 +18,7 @@ const printable = (s, min, max) => typeof s === 'string' && s.length >= min && s
 const sameKeys = (o, required, optional = []) => o && typeof o === 'object' && !Array.isArray(o)
     && required.every((k) => k in o) && Object.keys(o).every((k) => required.includes(k) || optional.includes(k));
 
+/** The error that refuses a module (and so the game): it names the module and the broken rule. */
 export const refuse = (id, rule) => new TypeError(`extension module '${id}': ${rule}`);
 
 /**

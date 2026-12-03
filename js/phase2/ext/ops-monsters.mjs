@@ -15,6 +15,11 @@ import { findObject, placeOf, reweigh, objBit, OBJ_FLOOR, OBJ_INVENT } from './o
 const NO_MINVENT = 0x1, MM_ANGRY = 0x20, MM_NOMSG = 0x20000, GP_AVOID_MONPOS = 0x1000000;
 const MIGR_EXACT_XY = 2;
 
+/**
+ * api.monster for module `mod` (merged into host.api(mod) by ops.mjs
+ * runtimeOps). Queries return views at once; effects return promises run as
+ * C jobs on the engine's stack (bridge.mjs cjob).
+ */
 export function monsterOps(host, mod) {
     const w = () => host.world;
     /** The monster type of `id` if the calling module declared it. */
